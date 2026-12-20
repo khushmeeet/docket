@@ -4,6 +4,8 @@ package server
 import (
 	"bytes"
 	"context"
+	"crypto/hmac"
+	"crypto/rand"
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
@@ -12,6 +14,7 @@ import (
 	"io/fs"
 	"log/slog"
 	"mime"
+	"net"
 	"net/http"
 	"net/url"
 	"path"
@@ -28,6 +31,8 @@ type Server struct {
 	log    *slog.Logger
 	pages  map[string]*template.Template
 	static map[string]staticFile
+	hosts  map[string]bool // the Host names that requests may use
+	key    []byte          // signs the error messages that a redirect carries to a reopened dialog
 }
 
 type staticFile struct {
@@ -40,7 +45,10 @@ var pageNames = []string{"now", "inbox", "archive", "project", "notfound"}
 
 // New parses the templates and reads the static files from the embedded web.FS.
 func New(st *store.Store, log *slog.Logger) (*Server, error) {
-	s := &Server{store: st, log: log, pages: map[string]*template.Template{}, static: map[string]staticFile{}}
+	s := &Server{store: st, log: log, pages: map[string]*template.Template{}, static: map[string]staticFile{},
+		hosts: map[string]bool{}, key: make([]byte, 32)}
+	rand.Read(s.key)
+	s.AllowHosts("localhost", "127.0.0.1", "::1")
 	base, err := template.New("").Funcs(funcs).ParseFS(web.FS, "templates/layout.html", "templates/parts.html")
 	if err != nil {
 		return nil, err
@@ -71,8 +79,29 @@ func New(st *store.Store, log *slog.Logger) (*Server, error) {
 	return s, err
 }
 
-// Handler gives the HTTP handler with all routes, behind cross-origin protection:
-// Docket has no sign-in, so a different site must not be able to post forms to it.
+// AllowHosts adds names that requests may give in their Host header, such as the
+// server's Tailscale name or address. localhost, 127.0.0.1 and ::1 are always allowed.
+func (s *Server) AllowHosts(hosts ...string) {
+	for _, h := range hosts {
+		if h = normalHost(h); h != "" {
+			s.hosts[h] = true
+		}
+	}
+}
+
+// normalHost gives a host without its port, brackets or final dot, in lower case.
+func normalHost(h string) string {
+	h = strings.TrimSpace(h)
+	if hp, _, err := net.SplitHostPort(h); err == nil {
+		h = hp
+	}
+	h = strings.TrimSuffix(strings.Trim(h, "[]"), ".")
+	return strings.ToLower(h)
+}
+
+// Handler gives the HTTP handler with all routes, behind two checks. Docket has no
+// sign-in, so a different site must not be able to post forms to it (cross-origin
+// protection), nor read its pages by pointing its own name at this server (the Host check).
 func (s *Server) Handler() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /{$}", s.nowPage)
@@ -92,7 +121,19 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /t/{ref}/{action}", s.taskAction)
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) { s.notFound(w, r) })
 
-	return s.logRequests(securityHeaders(http.NewCrossOriginProtection().Handler(mux)))
+	return s.logRequests(s.checkHost(securityHeaders(http.NewCrossOriginProtection().Handler(mux))))
+}
+
+// checkHost refuses a request for a host name that is not this server's. This stops
+// DNS rebinding: a site whose name now resolves to this server sends its own name as Host.
+func (s *Server) checkHost(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if !s.hosts[normalHost(r.Host)] {
+			http.Error(w, "Docket does not answer to this host name. Start it with -hosts to allow it.", http.StatusMisdirectedRequest)
+			return
+		}
+		next.ServeHTTP(w, r)
+	})
 }
 
 func securityHeaders(next http.Handler) http.Handler {
@@ -185,8 +226,12 @@ func (s *Server) newPage(r *http.Request, title, nav string) (*page, error) {
 	p := &page{
 		Title: title, URI: r.URL.RequestURI(), Nav: nav,
 		InboxCount: inbox, NowCount: now,
-		Dialog: q.Get("dialog"), Err: q.Get("err"), ErrField: q.Get("field"), Form: q,
+		Dialog: q.Get("dialog"), Form: q,
 		Colors: store.Colors,
+	}
+	// Only a message that this server put in the URL shows, so a link cannot put its own words in a dialog.
+	if e, f := q.Get("err"), q.Get("field"); e != "" && hmac.Equal([]byte(q.Get("sig")), []byte(s.sign(e, f))) {
+		p.Err, p.ErrField = e, f
 	}
 	used := map[string]bool{}
 	var keys []string
@@ -275,20 +320,33 @@ func redirect(w http.ResponseWriter, r *http.Request, to string) {
 
 // reopenDialog goes back to the page with the dialog open, the user's input in it,
 // and the reason the server refused it.
-func reopenDialog(w http.ResponseWriter, r *http.Request, dialog string, err error, fields ...string) {
+func (s *Server) reopenDialog(w http.ResponseWriter, r *http.Request, dialog string, err error, fields ...string) {
 	u, _ := url.Parse(back(r))
 	q := u.Query()
 	q.Set("dialog", dialog)
+	msg, field := fmt.Sprint(err), ""
 	var v *store.ValidationError
 	if errors.As(err, &v) {
-		q.Set("err", v.Msg)
-		q.Set("field", v.Field)
-	} else {
-		q.Set("err", fmt.Sprint(err))
+		msg, field = v.Msg, v.Field
 	}
+	q.Set("err", msg)
+	if field != "" {
+		q.Set("field", field)
+	}
+	q.Set("sig", s.sign(msg, field))
 	for _, f := range fields {
 		q.Set(f, r.FormValue(f))
 	}
 	u.RawQuery = q.Encode()
 	redirect(w, r, u.RequestURI())
+}
+
+// sign gives the signature of a dialog's error message and field. The key changes each
+// time the server starts, so a message in an old URL no longer shows: the dialog still opens.
+func (s *Server) sign(msg, field string) string {
+	m := hmac.New(sha256.New, s.key)
+	m.Write([]byte(field))
+	m.Write([]byte{0})
+	m.Write([]byte(msg))
+	return hex.EncodeToString(m.Sum(nil)[:16])
 }

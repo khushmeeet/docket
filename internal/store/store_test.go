@@ -65,6 +65,43 @@ func TestMigrateTwice(t *testing.T) {
 	}
 }
 
+// Two binaries that start together on a fresh database both get through Migrate.
+func TestMigrateAtTheSameTime(t *testing.T) {
+	s := testStore(t)
+	ctx := context.Background()
+	if _, err := s.pool.Exec(ctx, `DROP SCHEMA public CASCADE; CREATE SCHEMA public`); err != nil {
+		t.Fatal(err)
+	}
+	// One store each, as separate binaries have, all started at once.
+	stores := make([]*Store, 8)
+	for i := range stores {
+		st, err := Open(ctx, os.Getenv("DOCKET_TEST_DATABASE_URL"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(st.Close)
+		stores[i] = st
+	}
+	var wg sync.WaitGroup
+	start := make(chan struct{})
+	errs := make([]error, len(stores))
+	for i, st := range stores {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			<-start
+			errs[i] = st.Migrate(ctx)
+		}()
+	}
+	close(start)
+	wg.Wait()
+	for _, err := range errs {
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
 func TestTaskNumbersAreUnique(t *testing.T) {
 	s := testStore(t)
 	p := mustProject(t, s, "Nightlight", "nl")
@@ -282,6 +319,24 @@ func TestUpdateTaskChecklist(t *testing.T) {
 		if it.ID == token.ID {
 			t.Fatal("removed step is still there")
 		}
+	}
+
+	// Replace every step with a new one: no old step stays.
+	if err := s.UpdateTask(ctx, task.ID, "Shareable link", "", []Step{{ID: expire.ID, Text: ""}, {Text: "invite"}}); err != nil {
+		t.Fatal(err)
+	}
+	got, _ = s.GetTask(ctx, task.Ref())
+	if len(got.Checklist) != 1 || got.Checklist[0].Text != "invite" {
+		t.Fatalf("after replacing all steps: %+v", got.Checklist)
+	}
+
+	// Clear the checklist.
+	if err := s.UpdateTask(ctx, task.ID, "Shareable link", "", nil); err != nil {
+		t.Fatal(err)
+	}
+	got, _ = s.GetTask(ctx, task.Ref())
+	if len(got.Checklist) != 0 {
+		t.Fatalf("after clearing: %+v", got.Checklist)
 	}
 }
 

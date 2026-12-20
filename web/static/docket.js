@@ -22,9 +22,14 @@
   let nowFilter = 'all';
 
   // visit loads a page, or sends a form, and puts the resulting page in place.
-  // Visits run one after the other, so fast key presses apply in order.
+  // Visits run one after the other, so fast key presses apply in order. opts may be a
+  // function: it runs when the visit's turn comes, after the earlier visits have swapped
+  // the page, so it reads the page as it is then. If it gives null, the visit is skipped.
   function visit(url, opts = {}) {
-    queue = queue.then(() => load(url, opts)).catch(() => {});
+    queue = queue.then(() => {
+      const o = typeof opts === 'function' ? opts() : opts;
+      if (o) return load(url, o);
+    }).catch(() => {});
     return queue;
   }
 
@@ -43,17 +48,27 @@
       toast('Docket cannot reach the server.');
       return;
     }
+    // A change to something that is gone, for example a step removed in another tab:
+    // stay on this page, bring it up to date, and say so.
+    if (res.status === 404 && method !== 'GET') {
+      await load(location.href, { push: false });
+      toast('That is gone, perhaps changed in another tab. The page now shows the latest.');
+      return;
+    }
     if (!res.ok && res.status !== 404) {
       const text = (await res.text()).trim();
       toast(res.status >= 500 || !text ? 'Something went wrong. The change was not saved.' : text);
       return;
     }
     const doc = new DOMParser().parseFromString(await res.text(), 'text/html');
+    // A floating menu lives in the old body, so it goes with it.
+    closeMenu();
     document.title = doc.title;
     document.body.replaceWith(doc.body);
 
+    // A form post that did not redirect has its own URL in res.url, which is not a page.
     const next = cleanURL(res.url);
-    if (next !== location.href) {
+    if (next !== location.href && (method === 'GET' || res.redirected)) {
       if (push && method === 'GET') history.pushState(null, '', next);
       else history.replaceState(null, '', next);
     }
@@ -71,13 +86,23 @@
     return u.href;
   }
 
-  // post sends one change, then shows the page that the server redirects to.
+  // post sends one change, then shows the page that the server redirects to. fields may
+  // be a function, which runs when the post's turn comes (see visit); null skips the post.
+  // back is read then too, so it is the page that the earlier visits led to.
   function post(action, fields) {
-    const body = new FormData();
-    Object.entries(fields).forEach(([k, v]) => body.append(k, v));
-    body.append('back', location.pathname + location.search);
-    return visit(action, { method: 'POST', body, push: false });
+    return visit(action, () => {
+      const f = typeof fields === 'function' ? fields() : fields;
+      if (!f) return null;
+      const body = new FormData();
+      Object.entries(f).forEach(([k, v]) => body.append(k, v));
+      body.append('back', location.pathname + location.search);
+      return { method: 'POST', body, push: false };
+    });
   }
+
+  // liveTask gives the row or panel of a task as the page shows it now, with its status,
+  // type and flag, or null if the page no longer shows it.
+  const liveTask = (ref) => $(`[data-task="${CSS.escape(ref)}"][data-status]`);
 
   function toast(text) {
     const el = $('[data-toast]');
@@ -182,9 +207,12 @@
     el.style.left = `${left}px`;
     el.style.top = `${top}px`;
 
+    // The menu may open before an earlier change has reached the page, so the
+    // comparison waits for the post's turn.
     const pick = (value) => {
       closeMenu();
-      if (value && value !== current) post(`/t/${task.task}/${kind}`, { [kind]: value });
+      if (!value) return;
+      post(`/t/${task.task}/${kind}`, () => (liveTask(task.task)?.dataset[kind] === value ? null : { [kind]: value }));
     };
     el.addEventListener('click', (e) => {
       const o = e.target.closest('.opt');
@@ -393,10 +421,16 @@
         if (!task) return;
         openMenu(e.key === 's' ? 'status' : 'type', task);
         break;
-      case 'f':
+      case 'f': {
         if (!task) return;
-        post(`/t/${task.task}/flag`, { flagged: task.flagged === 'true' ? 'false' : 'true' });
+        // Read the flag when the post's turn comes, so f f turns it on and off again.
+        const ref = task.task;
+        post(`/t/${ref}/flag`, () => {
+          const el = liveTask(ref);
+          return el ? { flagged: el.dataset.flagged === 'true' ? 'false' : 'true' } : null;
+        });
         break;
+      }
       case 'e': {
         const link = $('[data-edit-link]');
         if (!link) return;

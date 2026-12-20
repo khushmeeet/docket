@@ -221,4 +221,40 @@ func TestRoutesAndProtection(t *testing.T) {
 	// back stays on this server.
 	code, loc := post(t, ts, "/tasks", url.Values{"project": {"HR"}, "title": {"x"}, "back": {"//evil.example/"}})
 	wantRedirect(t, code, loc, "/")
+
+	// A request for another host name is refused (DNS rebinding); localhost is fine.
+	for host, want := range map[string]int{"evil.example:8080": 421, "evil.example": 421, "localhost:8080": 200, "LOCALHOST.": 200} {
+		req, _ := http.NewRequest(http.MethodGet, ts.URL+"/export.json", nil)
+		req.Host = host
+		res, err := client.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		res.Body.Close()
+		if res.StatusCode != want {
+			t.Errorf("GET with Host %s: %d, want %d", host, res.StatusCode, want)
+		}
+	}
+
+	// A link cannot put its own words in a dialog.
+	_, body := get(t, ts, "/?dialog=new-task&err=Docket+moved+to+docket-new.example&sig=00")
+	if strings.Contains(body, "dialog-err") || strings.Contains(body, "Docket moved to") {
+		t.Error("an unsigned error message reached the dialog")
+	}
+	wantContains(t, body, `<dialog id="new-task"`)
+}
+
+// Two projects with the same name get a group each in the Inbox.
+func TestInboxGroupsByProject(t *testing.T) {
+	ts := testServer(t)
+	code, loc := post(t, ts, "/projects", url.Values{"name": {"Work"}, "key": {"WA"}, "color": {"#E9B83A"}})
+	wantRedirect(t, code, loc, "/p/WA")
+	code, loc = post(t, ts, "/projects", url.Values{"name": {"Work"}, "key": {"WB"}, "color": {"#5F9FF0"}})
+	wantRedirect(t, code, loc, "/p/WB")
+	post(t, ts, "/tasks", url.Values{"project": {"WA"}, "title": {"one"}})
+	post(t, ts, "/tasks", url.Values{"project": {"WB"}, "title": {"two"}})
+	_, body := get(t, ts, "/inbox")
+	if n := strings.Count(body, `<section class="tasks" aria-label="Work">`); n != 2 {
+		t.Errorf("%d groups named Work, want 2", n)
+	}
 }

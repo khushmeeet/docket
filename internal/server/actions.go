@@ -16,7 +16,7 @@ func (s *Server) createProject(w http.ResponseWriter, r *http.Request) {
 	p, err := s.store.CreateProject(r.Context(), r.FormValue("name"), r.FormValue("key"), r.FormValue("color"))
 	var v *store.ValidationError
 	if errors.As(err, &v) {
-		reopenDialog(w, r, "new-project", err, "name", "key", "color")
+		s.reopenDialog(w, r, "new-project", err, "name", "key", "color")
 		return
 	}
 	if err != nil {
@@ -43,7 +43,7 @@ func (s *Server) projectAction(w http.ResponseWriter, r *http.Request) {
 		updated, err := s.store.UpdateProject(ctx, project.ID, r.FormValue("name"), r.FormValue("key"), r.FormValue("color"))
 		var v *store.ValidationError
 		if errors.As(err, &v) {
-			reopenDialog(w, r, "edit-project", err, "name", "key", "color")
+			s.reopenDialog(w, r, "edit-project", err, "name", "key", "color")
 			return
 		}
 		if err != nil {
@@ -72,7 +72,7 @@ func (s *Server) createTask(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	project, err := s.store.ProjectByKey(ctx, r.FormValue("project"))
 	if errors.Is(err, store.ErrNotFound) {
-		reopenDialog(w, r, "new-task", &store.ValidationError{Field: "project", Msg: "Pick a project."}, "title", "type", "project")
+		s.reopenDialog(w, r, "new-task", &store.ValidationError{Field: "project", Msg: "Pick a project."}, "title", "type", "project")
 		return
 	}
 	if err != nil {
@@ -82,7 +82,7 @@ func (s *Server) createTask(w http.ResponseWriter, r *http.Request) {
 	_, err = s.store.CreateTask(ctx, project.ID, r.FormValue("title"), store.Type(r.FormValue("type")))
 	var v *store.ValidationError
 	if errors.As(err, &v) {
-		reopenDialog(w, r, "new-task", err, "title", "type", "project")
+		s.reopenDialog(w, r, "new-task", err, "title", "type", "project")
 		return
 	}
 	if err != nil {

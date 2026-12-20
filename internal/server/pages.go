@@ -48,10 +48,13 @@ func (s *Server) inboxPage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	// The tasks come in the order of the sidebar, so a group starts where the project changes.
+	// Names need not be unique, so the ID says where; the name is only the label.
 	var groups []taskGroup
+	var last int64
 	for _, t := range tasks {
-		if len(groups) == 0 || groups[len(groups)-1].Label != t.ProjectName {
+		if len(groups) == 0 || t.ProjectID != last {
 			groups = append(groups, taskGroup{Label: t.ProjectName, Color: t.ProjectColor})
+			last = t.ProjectID
 		}
 		groups[len(groups)-1].Tasks = append(groups[len(groups)-1].Tasks, t)
 	}

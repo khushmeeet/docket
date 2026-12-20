@@ -21,10 +21,16 @@ Then open http://127.0.0.1:8080. The binary applies its schema changes when it s
 | --- | --- | --- |
 | `-db` | `DATABASE_URL` | `postgres://localhost/docket` |
 | `-addr` | `DOCKET_ADDR` | `127.0.0.1:8080` |
+| `-hosts` | `DOCKET_HOSTS` | none |
 
 Docket has no sign-in. By default it listens on localhost only. On hearth, give the
 Tailscale address, for example `-addr 100.x.y.z:8080`. Forms posted from other sites
 are refused.
+
+Docket also answers only to host names it knows: `localhost`, `127.0.0.1`, `::1` and
+the host in `-addr`. This stops other sites from reaching it through DNS rebinding. To
+open it by its Tailscale name, list the names, for example
+`-hosts hearth,hearth.tail1234.ts.net`. Any other name gets 421 Misdirected Request.
 
 ## Build and deploy
 

@@ -223,7 +223,8 @@ func (s *Store) UpdateTask(ctx context.Context, taskID int64, title, body string
 		if tag.RowsAffected() == 0 {
 			return ErrNotFound
 		}
-		var keep []int64
+		// Not nil: pgx sends a nil slice as NULL, and NOT (id = ANY(NULL)) matches no row.
+		keep := []int64{}
 		for _, st := range steps {
 			if st.ID > 0 && strings.TrimSpace(st.Text) != "" {
 				keep = append(keep, st.ID)

@@ -122,4 +122,4 @@ var funcs = template.FuncMap{
 }
 
 // dialogParams carry a dialog and its rejected input back to the page, after a failed form.
-var dialogParams = []string{"dialog", "err", "field", "name", "key", "color", "title", "type", "project"}
+var dialogParams = []string{"dialog", "err", "field", "sig", "name", "key", "color", "title", "type", "project"}
