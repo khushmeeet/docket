@@ -60,6 +60,18 @@ func TestPlan(t *testing.T) {
 		{"trailing spaces stay after the ID", "fix #bug  \n", 1, "fix", "bugfix", "fix [NL-18] \n"},
 		{"other lines do not change", "# Head\n\n- one\n- two #bug\n- three", 4, "two", "bugfix", "# Head\n\n- one\n- two [NL-18]\n- three"},
 		{"text after a task ID mid-line", "after [NL-2] comes this", 1, "after [NL-2] comes this", "", "after [NL-2] comes this [NL-18]"},
+		{"two tags at the end", "fix #bug #feature", 1, "fix", "bugfix", "fix [NL-18]"},
+		{"two tags at the end, then a stop", "fix #bug #feature.", 1, "fix .", "bugfix", "fix . [NL-18]"},
+		{"two tags at the end of an item", "- crash on login #bug #enhancement", 1, "crash on login", "bugfix", "- crash on login [NL-18]"},
+		{"three tags at the end", "fix #bug #feature #enhancement", 1, "fix", "bugfix", "fix [NL-18]"},
+		{"a tag then # stays text", "- #bug # of players wrong", 1, "# of players wrong", "bugfix", "- \\# of players wrong [NL-18]"},
+		{"a tag then a number stays text", "#bug 1. step fails", 1, "1. step fails", "bugfix", "1\\. step fails [NL-18]"},
+		{"a tag then a quote marker stays text", "> #bug > nested", 1, "> nested", "bugfix", "> \\> nested [NL-18]"},
+		{"a tag then a list marker stays text", "- #feature - dash", 1, "- dash", "feature", "- \\- dash [NL-18]"},
+		{"a tag then emphasis keeps it", "- #bug *soon* fix", 1, "*soon* fix", "bugfix", "- *soon* fix [NL-18]"},
+		{"a tag then a task ID keeps it", "#bug [NL-2] again", 1, "[NL-2] again", "bugfix", "[NL-2] again [NL-18]"},
+		{"a tag then many spaces", "- #bug      wide", 1, "wide", "bugfix", "- wide [NL-18]"},
+		{"a tag at the start of a second line", "first\n#bug - second", 2, "first - second", "bugfix", "first\n\\- second [NL-18]"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

@@ -565,21 +565,38 @@
   // The line of a text box that has the cursor, counted from 1.
   const caretLine = (box) => box.value.slice(0, box.selectionStart).split('\n').length;
 
+  // saveNotes sends the notes text, and with makeLine also makes a task from that line.
+  // The box is read-only until the page comes back, so nothing typed in the meantime
+  // is lost when the page is replaced. A second save waits for that too: sent at once,
+  // it would carry the version that the first save makes old, and be refused.
+  let notesSaving = false;
+  function saveNotes(form, submitter, makeLine = 0) {
+    if (notesSaving) return;
+    const box = $('textarea', form);
+    const body = new FormData(form, submitter);
+    body.set('make_line', makeLine ? String(makeLine) : '');
+    notesSaving = true;
+    box.readOnly = true;
+    visit(form.action, { method: 'POST', body, push: false }).then(() => {
+      notesSaving = false;
+      // The box is still here when the save was refused.
+      box.readOnly = false;
+    });
+  }
+
   function notesKey(e, form) {
     const mod = e.metaKey || e.ctrlKey;
     const box = $('textarea', form);
     if (mod && e.key === 'Enter') {
       e.preventDefault();
-      const field = $('[data-make-line]', form);
+      if (notesSaving) return;
       noteCaret = { line: caretLine(box), made: true };
-      field.value = String(noteCaret.line);
-      form.requestSubmit();
-      // The form data is taken; a refused task must not come back with the next Esc.
-      field.value = '';
+      saveNotes(form, null, noteCaret.line);
     } else if (e.key === 'Escape') {
       e.preventDefault();
+      if (notesSaving) return;
       noteCaret = { line: caretLine(box) };
-      form.requestSubmit();
+      saveNotes(form, null);
     }
   }
 
@@ -752,6 +769,10 @@
     const method = (submitter?.getAttribute('formmethod') || form.getAttribute('method') || 'get').toLowerCase();
     if (method !== 'post') return;
     e.preventDefault();
+    if (form.matches('[data-notes-edit]') && !submitter?.hasAttribute('formaction')) {
+      saveNotes(form, submitter);
+      return;
+    }
     const action = submitter?.hasAttribute('formaction') ? submitter.formAction : form.action;
     visit(action, { method: 'POST', body: new FormData(form, submitter), push: false });
   });

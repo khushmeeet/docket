@@ -188,8 +188,9 @@ func Refs(root ast.Node) []string {
 
 // Errors of Plan. Their text is for the user.
 var (
-	ErrNoLine = errors.New("There is no text on that line to make a task from. Headings and code cannot become tasks.")
-	ErrNoText = errors.New("That line has only a type tag. Write what the task is.")
+	ErrNoLine  = errors.New("There is no text on that line to make a task from. Headings and code cannot become tasks.")
+	ErrNoText  = errors.New("That line has only a type tag. Write what the task is.")
+	ErrTagKept = errors.New("Taking the type tag out would change what kind of line this is. Move the tag to the end of the line.")
 )
 
 // HasTaskError means that the line already has a task.
@@ -204,11 +205,18 @@ type Task struct {
 	Line  int    // the first line in the source
 
 	src   string
-	edits []edit // the type tags to take out, in order
+	edits []edit // the type tags to take out and the escapes to add, in order
 	end   int    // where the task ID goes
+	start int    // where the text of the line starts, after any list marker
+	last  int    // the last line in the source
 }
 
-type edit struct{ start, stop int }
+// An edit replaces src[start:stop] with text. The edits of a Task are in order and do
+// not overlap.
+type edit struct {
+	start, stop int
+	text        string
+}
 
 // Plan reads the line of the notes that contains source line n, counted from 1, and
 // gives the task to make from it. The title is the text of the line without its list
@@ -223,19 +231,26 @@ func Plan(src string, n int) (Task, error) {
 			return Task{}, &HasTaskError{Ref: l.Ref.Ref}
 		}
 		t := Task{Line: l.First, src: src}
+		segs := l.Para.Source()
 		for _, tag := range l.Tags {
 			if t.Type == "" {
 				t.Type = tag.Type
 			}
-			t.edits = append(t.edits, tagEdit(src, tag))
+			e := tagEdit(src, tag, lineStart(segs, tag.Pos()))
+			// Tags next to each other, as in "fix #bug #feature", may both take the
+			// space between them.
+			if n := len(t.edits); n > 0 && e.start <= t.edits[n-1].stop {
+				t.edits[n-1].stop = max(t.edits[n-1].stop, e.stop)
+				continue
+			}
+			t.edits = append(t.edits, e)
 		}
-		segs := l.Para.Source()
 		var title strings.Builder
 		for _, s := range segs {
 			// An edit may reach past the segment by the space next to the tag.
 			pos := s.Start
 			for _, e := range t.edits {
-				if e.start < s.Stop && e.stop > s.Start {
+				if e.text == "" && e.start < s.Stop && e.stop > s.Start {
 					title.WriteString(src[pos:max(e.start, pos)])
 					title.WriteByte(' ')
 					pos = min(max(e.stop, pos), s.Stop)
@@ -249,6 +264,14 @@ func Plan(src string, n int) (Task, error) {
 			return Task{}, ErrNoText
 		}
 		t.end = segs[len(segs)-1].TrimRightSpace(b).Stop
+		t.start, t.last = segs[0].Start, l.Last
+		if !t.keepsLine() {
+			// Only now, so that "- #bug *soon* fix" keeps its emphasis.
+			t.edits = escapeStarts(src, segs, t.edits)
+			if !t.keepsLine() {
+				return Task{}, ErrTagKept
+			}
+		}
 		return t, nil
 	}
 	return Task{}, ErrNoLine
@@ -259,15 +282,88 @@ var checkbox = regexp.MustCompile(`^\s*\[[ xX]\]\s+`)
 
 // tagEdit covers a type tag and one space next to it: the space after it, so that
 // "- #bug fix it" keeps its list marker, or else the space before it, so that
-// "fix it #bug" becomes "fix it".
-func tagEdit(src string, tag *TypeTag) edit {
+// "fix it #bug" becomes "fix it". A tag at the start of a line never takes the space
+// before it, which belongs to the list marker or the quote marker.
+func tagEdit(src string, tag *TypeTag, atStart bool) edit {
 	e := edit{start: tag.Pos(), stop: tag.Pos() + len(tag.Tag)}
-	if e.stop < len(src) && (src[e.stop] == ' ' || src[e.stop] == '\t') {
+	if e.stop < len(src) && isSpace(src[e.stop]) {
 		e.stop++
-	} else if e.start > 0 && (src[e.start-1] == ' ' || src[e.start-1] == '\t') {
+	} else if !atStart && e.start > 0 && isSpace(src[e.start-1]) {
 		e.start--
 	}
 	return e
+}
+
+func isSpace(c byte) bool { return c == ' ' || c == '\t' }
+
+// lineStart tells whether pos is where the text of one of the paragraph's lines
+// starts, after any list marker, quote marker or indent.
+func lineStart(segs []text.Segment, pos int) bool {
+	for _, s := range segs {
+		if s.Start == pos {
+			return true
+		}
+	}
+	return false
+}
+
+// escapeStarts makes the text that follows a type tag at the start of a line stay
+// text. Plan uses it only when the line would otherwise change. Without the tag, "- #bug # of players" would start with "# " and become a
+// heading, and "#bug 1. step" would become a numbered list. Each such edit also takes
+// the spaces after the tag, and a backslash goes before the punctuation that could
+// start a block.
+func escapeStarts(src string, segs []text.Segment, edits []edit) []edit {
+	var out []edit
+	for _, e := range edits {
+		if !lineStart(segs, e.start) {
+			out = append(out, e)
+			continue
+		}
+		for e.stop < len(src) && isSpace(src[e.stop]) {
+			e.stop++
+		}
+		out = append(out, e)
+		if at := markerAt(src[e.stop:]); at >= 0 {
+			out = append(out, edit{start: e.stop + at, stop: e.stop + at, text: `\`})
+		}
+	}
+	return out
+}
+
+// markerAt gives where in rest a backslash makes its start plain text, or -1 when it
+// needs none. ASCII punctuation is escaped where it stands. A number is escaped at the
+// "." or ")" after it, which would make it a list item.
+func markerAt(rest string) int {
+	if rest == "" || rest[0] == '\n' {
+		return -1
+	}
+	c := rest[0]
+	if c < 0x80 && (unicode.IsPunct(rune(c)) || unicode.IsSymbol(rune(c))) {
+		return 0
+	}
+	i := 0
+	for i < len(rest) && i < 10 && rest[i] >= '0' && rest[i] <= '9' {
+		i++
+	}
+	if i > 0 && i < len(rest) && (rest[i] == '.' || rest[i] == ')') {
+		return i
+	}
+	return -1
+}
+
+// keepsLine tells whether the rewritten notes still have the line as the same kind of
+// line, on the same source lines, with its text starting at the same place and the
+// task ID at its end. Edits come only after that start, so it does not move.
+func (t Task) keepsLine() bool {
+	const probe = "ZZ-1"
+	out := []byte(t.Apply(probe))
+	for _, l := range Lines(Parse(out), out) {
+		if l.First == t.Line {
+			return l.Last == t.last && l.Para.Source()[0].Start == t.start &&
+				l.Ref != nil && l.Ref.Ref == probe
+		}
+	}
+	return false
 }
 
 // Apply gives the notes with the task ID written at the end of the line, and the
@@ -276,8 +372,9 @@ func (t Task) Apply(ref string) string {
 	var head strings.Builder
 	pos := 0
 	for _, e := range t.edits {
-		head.WriteString(t.src[pos:e.start])
-		pos = e.stop
+		head.WriteString(t.src[pos:max(e.start, pos)])
+		head.WriteString(e.text)
+		pos = max(e.stop, pos)
 	}
 	end := max(t.end, pos) // a tag at the end of the line may take the space after it
 	head.WriteString(t.src[pos:end])

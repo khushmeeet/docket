@@ -1131,6 +1131,10 @@ dialog::backdrop {
   field-sizing: content;
   resize: vertical;
 }
+/* While a save is on its way. */
+.notes-edit textarea:read-only {
+  cursor: progress;
+}
 
 @media (prefers-reduced-motion: reduce) {
   *,
