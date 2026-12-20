@@ -17,7 +17,8 @@
 {{template "new-task-dialog" .}}
 {{template "new-project-dialog" .}}
 {{if .EditProject}}{{template "edit-project-dialog" .}}{{end}}
+{{template "palette" .}}
 {{template "menus" .}}
-<div class="toast" role="status" aria-live="polite" hidden data-toast></div>
+<div class="toast" role="status" aria-live="polite"{{if not .Made}} hidden{{end}} data-toast>{{with .Made}}Made <a href="{{taskHref .}}">{{.}}</a>. It is in Inbox.{{end}}</div>
 </body>
 </html>{{end}}

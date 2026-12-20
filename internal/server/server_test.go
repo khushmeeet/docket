@@ -123,7 +123,16 @@ func TestProjectsAndTasks(t *testing.T) {
 	wantContains(t, body, "NL is in use by Nightlight.", `value="Night"`, `<dialog id="new-project" class="dialog" aria-labelledby="np-head" open>`)
 
 	code, loc = post(t, ts, "/tasks", url.Values{"project": {"NL"}, "title": {"Shareable link"}, "type": {"bugfix"}, "back": {"/p/NL"}})
-	wantRedirect(t, code, loc, "/p/NL")
+	if code != http.StatusSeeOther || !strings.HasPrefix(loc, "/p/NL?") || !strings.Contains(loc, "made=NL-1") {
+		t.Fatalf("new task: %d to %q", code, loc)
+	}
+	// The page names the new task, but only when this server put the ID in the URL.
+	_, body = get(t, ts, loc)
+	wantContains(t, body, `Made <a href="/p/NL/1">NL-1</a>. It is in Inbox.`)
+	_, body = get(t, ts, "/p/NL?made=NL-1&sig=forged")
+	if strings.Contains(body, "Made <a") {
+		t.Error("a made note showed without this server's signature")
+	}
 	code, loc = post(t, ts, "/tasks", url.Values{"project": {"NL"}, "title": {"  "}, "back": {"/p/NL"}})
 	if code != http.StatusSeeOther || !strings.Contains(loc, "dialog=new-task") {
 		t.Fatalf("empty title: %d to %q", code, loc)
@@ -221,7 +230,9 @@ func TestRoutesAndProtection(t *testing.T) {
 
 	// back stays on this server.
 	code, loc := post(t, ts, "/tasks", url.Values{"project": {"HR"}, "title": {"x"}, "back": {"//evil.example/"}})
-	wantRedirect(t, code, loc, "/")
+	if code != http.StatusSeeOther || !strings.HasPrefix(loc, "/?made=") {
+		t.Fatalf("got %d to %q, want 303 to /?made=…", code, loc)
+	}
 
 	// A request for another host name is refused (DNS rebinding); localhost is fine.
 	for host, want := range map[string]int{"evil.example:8080": 421, "evil.example": 421, "localhost:8080": 200, "LOCALHOST.": 200} {
@@ -411,5 +422,127 @@ func TestNotes(t *testing.T) {
 	}
 	if code, _ := post(t, ts, "/p/NL/notes", url.Values{"body": {"x"}, "version": {v}}); code != http.StatusUnprocessableEntity {
 		t.Errorf("save an archived project's notes: %d, want 422", code)
+	}
+}
+
+func TestQuickAdd(t *testing.T) {
+	ts := testServer(t)
+	post(t, ts, "/projects", url.Values{"name": {"Nightlight"}, "key": {"NL"}, "color": {"#E9B83A"}})
+	post(t, ts, "/projects", url.Values{"name": {"hearth"}, "key": {"HR"}, "color": {"#F0896A"}})
+	post(t, ts, "/projects", url.Values{"name": {"Old"}, "key": {"OLD"}, "color": {"#A89F90"}})
+	post(t, ts, "/p/OLD/archive", nil)
+
+	// The key picks the project, in any case; the tags set the type and the flag, and leave the title.
+	code, loc := post(t, ts, "/tasks", url.Values{"quick": {"hr fix log tailing #bug !now"}, "project": {"NL"}, "back": {"/inbox"}})
+	if code != http.StatusSeeOther || !strings.HasPrefix(loc, "/inbox?") || !strings.Contains(loc, "made=HR-1") {
+		t.Fatalf("quick add: %d to %q", code, loc)
+	}
+	_, body := get(t, ts, "/p/HR/1")
+	wantContains(t, body, `<h3 class="panel-title">fix log tailing</h3>`, "Bug fix", `data-flagged="true"`, "Inbox")
+
+	// Without a key, the task goes into the project that the palette sends.
+	code, loc = post(t, ts, "/tasks", url.Values{"quick": {"invite friends"}, "project": {"NL"}, "back": {"/"}})
+	if code != http.StatusSeeOther || !strings.Contains(loc, "made=NL-1") {
+		t.Fatalf("no key: %d to %q", code, loc)
+	}
+	_, body = get(t, ts, "/p/NL/1")
+	wantContains(t, body, `<h3 class="panel-title">invite friends</h3>`, "Feature", `data-flagged="false"`)
+
+	// A refused line answers with the reason, for the palette to show; no dialog opens.
+	for line, want := range map[string]string{
+		"hr #bug":        "Give the task a title.",
+		"old one more":   "Old is archived. Restore it to add tasks.",
+		"no project yet": "Pick a project.",
+	} {
+		form := url.Values{"quick": {line}, "back": {"/"}}
+		code, _ := post(t, ts, "/tasks", form)
+		if code != http.StatusUnprocessableEntity {
+			t.Errorf("%q: %d, want 422", line, code)
+		}
+		req, _ := http.NewRequest(http.MethodPost, ts.URL+"/tasks", strings.NewReader(form.Encode()))
+		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+		req.Header.Set("Sec-Fetch-Site", "same-origin")
+		res, err := client.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		msg, _ := io.ReadAll(res.Body)
+		res.Body.Close()
+		if strings.TrimSpace(string(msg)) != want {
+			t.Errorf("%q: %q, want %q", line, msg, want)
+		}
+	}
+
+	// The palette lists every project for Go to, the archived ones marked, and the keys for Tab.
+	_, body = get(t, ts, "/p/HR")
+	wantContains(t, body, `<dialog id="palette"`, `data-default-key="HR"`, `data-keys="NL HR"`,
+		`data-key="OLD" data-name="Old" data-archived`, `data-command="archive-project" data-action="/p/HR/archive" data-match="archive project"`)
+}
+
+func TestSearchPage(t *testing.T) {
+	ts := testServer(t)
+	post(t, ts, "/projects", url.Values{"name": {"Nightlight"}, "key": {"NL"}, "color": {"#E9B83A"}})
+	post(t, ts, "/projects", url.Values{"name": {"hearth"}, "key": {"HR"}, "color": {"#F0896A"}})
+	post(t, ts, "/tasks", url.Values{"quick": {"nl Guest <b>chat</b> in the lobby"}})
+	post(t, ts, "/tasks", url.Values{"quick": {"nl Shareable game link"}})
+	post(t, ts, "/t/NL-2/edit", url.Values{"title": {"Shareable game link"}, "body": {"Guests join from a link."}})
+	post(t, ts, "/tasks", url.Values{"quick": {"hr Guest access"}})
+	post(t, ts, "/tasks", url.Values{"quick": {"hr Old guest list"}})
+	post(t, ts, "/t/HR-2/archive", nil)
+
+	code, body := get(t, ts, "/search")
+	if code != 200 {
+		t.Fatalf("search: %d", code)
+	}
+	wantContains(t, body, `data-search-input`, "Type to find tasks", `class="btn active" aria-current="page"`)
+
+	_, body = get(t, ts, "/search?q=gue")
+	wantContains(t, body,
+		"3 tasks",
+		`<h2 class="leader">Nightlight <small>2</small></h2>`, `<h2 class="leader">hearth <small>1</small></h2>`,
+		// The title match is marked, and the title's own HTML stays text.
+		`<mark>Guest</mark> &lt;b&gt;chat&lt;/b&gt; in the lobby`,
+		// A match only in the description shows its words below the title.
+		`<span class="snippet"><mark>Guests</mark> join from a link</span>`,
+		`1 more in the archive · <a href="/search?archived=1&amp;q=gue">Show</a>`,
+	)
+	if strings.Contains(body, "<b>chat</b>") {
+		t.Error("HTML in a title reached the page")
+	}
+	// Nightlight comes before hearth, as in the sidebar.
+	if strings.Index(body, ">Nightlight <small>") > strings.Index(body, ">hearth <small>") {
+		t.Error("groups are not in sidebar order")
+	}
+
+	_, body = get(t, ts, "/search?q=gue&archived=1")
+	_, body = get(t, ts, "/search?q=gue&archived=1")
+	wantContains(t, body, "4 tasks", "HR-2", `<span class="label">Archived</span>`, "1 from the archive")
+	post(t, ts, "/t/NL-2/status", url.Values{"status": {"done"}})
+	_, body = get(t, ts, "/search?q=gue&status=done")
+	wantContains(t, body, "1 task<", "NL-2")
+	if strings.Contains(body, "NL-1") || strings.Contains(body, "in the archive") {
+		t.Error("status=done shows an open task, or counts an open archived one")
+	}
+	_, body = get(t, ts, "/search?q=gue")
+	// Open tasks come first in a group.
+	if strings.Index(body, `data-task="NL-2"`) < strings.Index(body, `data-task="NL-1"`) {
+		t.Error("a done task comes before an open one")
+	}
+	_, body = get(t, ts, "/search?q=zzz")
+	wantContains(t, body, "No task matches.")
+
+	// Go to in the palette: the matching tasks, in one project when the line has a key.
+	_, body = get(t, ts, "/goto?q=gue")
+	wantContains(t, body, `data-href="/p/NL/1"`, `data-href="/p/HR/1"`, `role="option"`)
+	if strings.Contains(body, "HR-2") || strings.Contains(body, "<html") {
+		t.Errorf("goto: %s", body)
+	}
+	_, body = get(t, ts, "/goto?q=gue&project=hr")
+	if strings.Contains(body, "NL-") || !strings.Contains(body, "HR-1") {
+		t.Errorf("goto in HR: %s", body)
+	}
+	code, body = get(t, ts, "/goto?q=gue&project=ZZ")
+	if code != 200 || strings.TrimSpace(body) != "" {
+		t.Errorf("goto in a missing project: %d %q", code, body)
 	}
 }

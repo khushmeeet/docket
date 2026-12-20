@@ -60,13 +60,16 @@ func statusGlyph(s store.Status) template.HTML {
 }
 
 const (
-	flagIconHTML  = `<svg class="flag" width="13" height="13" viewBox="0 0 14 14" role="img" aria-label="Flagged"><path d="M3.5 12.5V2h7l-1.6 2.8 1.6 2.7h-7" fill="#FCD9CC" stroke="#CF6646" stroke-width="1.4" stroke-linejoin="round"></path></svg>`
-	typeGlyphHTML = `<svg width="13" height="13" viewBox="0 0 14 14" stroke-linejoin="round" aria-hidden="true"><path d="M1.75 7.25V2.25a.5.5 0 0 1 .5-.5h5l5 5-5.5 5.5z" fill="none" stroke="currentColor" stroke-width="1.4"></path><circle cx="4.75" cy="4.75" r="1" fill="currentColor"></circle></svg>`
-	chevronHTML   = `<svg width="9" height="9" viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true" style="opacity: 0.6"><path d="M2.5 4l2.5 2.5L7.5 4"></path></svg>`
-	plusIconHTML  = `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg>`
-	checkIconHTML = `<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg>`
-	closeIconHTML = `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg>`
-	editIconHTML  = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"></path><path d="M13.5 6.5l4 4"></path></svg>`
+	flagIconHTML    = `<svg class="flag" width="13" height="13" viewBox="0 0 14 14" role="img" aria-label="Flagged"><path d="M3.5 12.5V2h7l-1.6 2.8 1.6 2.7h-7" fill="#FCD9CC" stroke="#CF6646" stroke-width="1.4" stroke-linejoin="round"></path></svg>`
+	typeGlyphHTML   = `<svg width="13" height="13" viewBox="0 0 14 14" stroke-linejoin="round" aria-hidden="true"><path d="M1.75 7.25V2.25a.5.5 0 0 1 .5-.5h5l5 5-5.5 5.5z" fill="none" stroke="currentColor" stroke-width="1.4"></path><circle cx="4.75" cy="4.75" r="1" fill="currentColor"></circle></svg>`
+	chevronHTML     = `<svg width="9" height="9" viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true" style="opacity: 0.6"><path d="M2.5 4l2.5 2.5L7.5 4"></path></svg>`
+	plusIconHTML    = `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg>`
+	checkIconHTML   = `<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg>`
+	closeIconHTML   = `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg>`
+	searchIconHTML  = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"></circle><path d="M16 16l4.5 4.5"></path></svg>`
+	viewIconHTML    = `<svg width="14" height="14" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="10" cy="10" r="7"></circle><circle cx="10" cy="10" r="2.5"></circle></svg>`
+	archiveIconHTML = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="5" rx="1"></rect><path d="M5 9v10a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9"></path><path d="M10 13h4"></path></svg>`
+	editIconHTML    = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"></path><path d="M13.5 6.5l4 4"></path></svg>`
 )
 
 var funcs = template.FuncMap{
@@ -80,11 +83,24 @@ var funcs = template.FuncMap{
 	"checkIcon":   func() template.HTML { return checkIconHTML },
 	"statusColor": func(s store.Status) string { return statusColors[s] },
 	"editIcon":    func() template.HTML { return editIconHTML },
+	"searchIcon":  func() template.HTML { return searchIconHTML },
+	"viewIcon":    func() template.HTML { return viewIconHTML },
+	"archiveIcon": func() template.HTML { return archiveIconHTML },
 	"markdown":    markdown,
-	"statuses":    func() []store.Status { return store.Statuses },
-	"types":       func() []store.Type { return store.Types },
-	"inc":         func(i int) int { return i + 1 },
-	"shortDate":   func(t *time.Time) string { return t.Local().Format("2 Jan") },
+	"searchURL":   searchURL,
+	"lower":       strings.ToLower,
+	// taskHref is the address of a task, from its ID: the project list with the task open.
+	"taskHref": func(ref string) string {
+		key, seq, ok := store.ParseRef(ref)
+		if !ok {
+			return "/"
+		}
+		return fmt.Sprintf("/p/%s/%d", key, seq)
+	},
+	"statuses":  func() []store.Status { return store.Statuses },
+	"types":     func() []store.Type { return store.Types },
+	"inc":       func(i int) int { return i + 1 },
+	"shortDate": func(t *time.Time) string { return t.Local().Format("2 Jan") },
 	"plural": func(n int, one, many string) string {
 		if n == 1 {
 			return fmt.Sprintf("%d %s", n, one)
@@ -133,4 +149,5 @@ var funcs = template.FuncMap{
 }
 
 // dialogParams carry a dialog and its rejected input back to the page, after a failed form.
-var dialogParams = []string{"dialog", "err", "field", "sig", "name", "key", "color", "title", "type", "project"}
+// "made" carries the ID of a new task, for the note that names it.
+var dialogParams = []string{"dialog", "err", "field", "sig", "name", "key", "color", "title", "type", "project", "made"}

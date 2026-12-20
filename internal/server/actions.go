@@ -3,9 +3,11 @@ package server
 import (
 	"errors"
 	"net/http"
+	"net/url"
 	"strconv"
 	"strings"
 
+	"github.com/khushmeeet/docket/internal/quick"
 	"github.com/khushmeeet/docket/internal/store"
 )
 
@@ -119,28 +121,61 @@ func (s *Server) notesError(w http.ResponseWriter, r *http.Request, err error) b
 	return true
 }
 
+// createTask makes a task from the New task dialog, or from a quick-add line of the
+// command palette: "quick" is the line, and "project" the key for a line without one.
+// The page that the user was on comes back, with a note that names the new task.
 func (s *Server) createTask(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
-	project, err := s.store.ProjectByKey(ctx, r.FormValue("project"))
+	line := r.FormValue("quick") // parses the form, so r.Form is filled
+	isQuick := r.Form.Has("quick")
+	key, title, typ, flag := r.FormValue("project"), r.FormValue("title"), store.Type(r.FormValue("type")), false
+	if isQuick {
+		var t quick.Task
+		var err error
+		if key, t, err = s.quickTask(r, line, key); err != nil {
+			s.serverError(w, r, err)
+			return
+		}
+		title, typ, flag = t.Title, store.Type(t.Type), t.Flag
+	}
+	// refuse answers a refused task: the dialog opens again with the reason, or for the
+	// palette, which docket.js sends, the reason is the answer.
+	refuse := func(err error) {
+		if isQuick {
+			http.Error(w, err.Error(), http.StatusUnprocessableEntity)
+			return
+		}
+		s.reopenDialog(w, r, "new-task", err, "title", "type", "project")
+	}
+	project, err := s.store.ProjectByKey(ctx, key)
 	if errors.Is(err, store.ErrNotFound) {
-		s.reopenDialog(w, r, "new-task", &store.ValidationError{Field: "project", Msg: "Pick a project."}, "title", "type", "project")
+		refuse(&store.ValidationError{Field: "project", Msg: "Pick a project."})
 		return
 	}
 	if err != nil {
 		s.serverError(w, r, err)
 		return
 	}
-	_, err = s.store.CreateTask(ctx, project.ID, r.FormValue("title"), store.Type(r.FormValue("type")))
+	if project.Archived() {
+		refuse(&store.ValidationError{Field: "project", Msg: project.Name + " is archived. Restore it to add tasks."})
+		return
+	}
+	task, err := s.store.CreateTask(ctx, project.ID, title, typ, flag)
 	var v *store.ValidationError
 	if errors.As(err, &v) {
-		s.reopenDialog(w, r, "new-task", err, "title", "type", "project")
+		refuse(err)
 		return
 	}
 	if err != nil {
 		s.serverError(w, r, err)
 		return
 	}
-	redirect(w, r, back(r))
+	u, _ := url.Parse(back(r))
+	q := u.Query()
+	q.Set("made", task.Ref())
+	q.Set("sig", s.sign(task.Ref(), "made"))
+	u.RawQuery = q.Encode()
+	redirect(w, r, u.RequestURI())
 }
 
 func (s *Server) taskAction(w http.ResponseWriter, r *http.Request) {

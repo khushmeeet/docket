@@ -6,6 +6,7 @@ import (
 	"os"
 	"slices"
 	"sort"
+	"strings"
 	"sync"
 	"testing"
 )
@@ -44,7 +45,7 @@ func mustProject(t *testing.T, s *Store, name, key string) Project {
 
 func mustTask(t *testing.T, s *Store, p Project, title string) Task {
 	t.Helper()
-	task, err := s.CreateTask(context.Background(), p.ID, title, "")
+	task, err := s.CreateTask(context.Background(), p.ID, title, "", false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -114,7 +115,7 @@ func TestTaskNumbersAreUnique(t *testing.T) {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			task, err := s.CreateTask(context.Background(), p.ID, "task", "")
+			task, err := s.CreateTask(context.Background(), p.ID, "task", "", false)
 			seqs[i], errs[i] = task.Seq, err
 		}()
 	}
@@ -139,7 +140,7 @@ func TestNewTaskDefaults(t *testing.T) {
 	if task.Ref() != "HR-1" || task.Title != "fix log tailing" || task.Status != StatusInbox || task.Type != TypeFeature || task.Flagged {
 		t.Fatalf("got %+v", task)
 	}
-	_, err := s.CreateTask(context.Background(), p.ID, "   ", "")
+	_, err := s.CreateTask(context.Background(), p.ID, "   ", "", false)
 	wantField(t, err, "title")
 }
 
@@ -264,7 +265,7 @@ func TestArchiveAndRestore(t *testing.T) {
 	if at, _ := s.ArchivedTasks(ctx); len(at) != 0 {
 		t.Fatalf("archived tasks of an archived project show alone: %+v", at)
 	}
-	if _, err := s.CreateTask(ctx, p.ID, "new", ""); err == nil {
+	if _, err := s.CreateTask(ctx, p.ID, "new", "", false); err == nil {
 		t.Fatal("made a task in an archived project")
 	}
 
@@ -497,4 +498,108 @@ func TestNotes(t *testing.T) {
 	cur, _ = s.Notes(ctx, p.ID)
 	_, err = s.SaveNotes(ctx, p.ID, "new", cur.Version(), 0)
 	wantField(t, err, "project")
+}
+
+func TestSearch(t *testing.T) {
+	s := testStore(t)
+	ctx := context.Background()
+	nl := mustProject(t, s, "Nightlight", "NL")
+	hr := mustProject(t, s, "hearth", "HR")
+	link := mustTask(t, s, nl, "Shareable no-signup game link")
+	if err := s.UpdateTask(ctx, link.ID, link.Title, "Guests join from a link, no account needed.", nil); err != nil {
+		t.Fatal(err)
+	}
+	drop := mustTask(t, s, nl, "Drop guest games when they end")
+	if err := s.SetStatus(ctx, drop.ID, StatusDone); err != nil {
+		t.Fatal(err)
+	}
+	chat := mustTask(t, s, nl, "Guest chat in the lobby")
+	if err := s.ArchiveTask(ctx, chat.ID); err != nil {
+		t.Fatal(err)
+	}
+	access := mustTask(t, s, hr, "Guest access for family apps")
+	mustTask(t, s, hr, "Log viewer: tail and filter")
+
+	refs := func(r SearchResult) []string {
+		var out []string
+		for _, h := range r.Hits {
+			out = append(out, h.Ref())
+		}
+		return out
+	}
+
+	// "gue" is the start of a word, so it finds "guest" while the user types.
+	r, err := s.Search(ctx, SearchQuery{Text: "gue"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Open tasks first, then done; the archived task does not show, but is counted.
+	if got := refs(r); !slices.Equal(got, []string{access.Ref(), link.Ref(), drop.Ref()}) &&
+		!slices.Equal(got, []string{link.Ref(), access.Ref(), drop.Ref()}) {
+		t.Errorf("gue: got %v", got)
+	}
+	if r.Total != 3 || r.Archived != 1 {
+		t.Errorf("gue: total %d, archived %d", r.Total, r.Archived)
+	}
+	for _, h := range r.Hits {
+		switch h.Ref() {
+		case link.Ref():
+			// The match is only in the description, so the snippet shows it.
+			if h.Title != link.Title || !strings.Contains(h.Snippet, MarkStart+"Guests"+MarkEnd) {
+				t.Errorf("link: title %q, snippet %q", h.Title, h.Snippet)
+			}
+		case access.Ref():
+			if h.Title != MarkStart+"Guest"+MarkEnd+" access for family apps" || h.Snippet != "" {
+				t.Errorf("access: title %q, snippet %q", h.Title, h.Snippet)
+			}
+		}
+	}
+
+	// Archived tasks show when asked for, and so do the tasks of an archived project.
+	if err := s.ArchiveProject(ctx, hr.ID); err != nil {
+		t.Fatal(err)
+	}
+	r, _ = s.Search(ctx, SearchQuery{Text: "guest"})
+	if r.Total != 2 || r.Archived != 2 {
+		t.Errorf("guest, HR archived: total %d, archived %d", r.Total, r.Archived)
+	}
+	r, _ = s.Search(ctx, SearchQuery{Text: "guest", Archived: true})
+	if r.Total != 4 || r.Archived != 0 || len(r.Hits) != 4 {
+		t.Errorf("guest with archived: total %d, archived %d, hits %d", r.Total, r.Archived, len(r.Hits))
+	}
+
+	// The status filter, the project filter and the limit.
+	r, _ = s.Search(ctx, SearchQuery{Text: "guest", Status: "done"})
+	if got := refs(r); !slices.Equal(got, []string{drop.Ref()}) {
+		t.Errorf("done: got %v", got)
+	}
+	r, _ = s.Search(ctx, SearchQuery{Text: "guest", Status: "open"})
+	if got := refs(r); !slices.Equal(got, []string{link.Ref()}) {
+		t.Errorf("open: got %v", got)
+	}
+	r, _ = s.Search(ctx, SearchQuery{Text: "guest", Archived: true, ProjectID: hr.ID})
+	if got := refs(r); !slices.Equal(got, []string{access.Ref()}) {
+		t.Errorf("hearth only: got %v", got)
+	}
+	r, _ = s.Search(ctx, SearchQuery{Text: "guest", Archived: true, Limit: 1})
+	if r.Total != 4 || len(r.Hits) != 1 {
+		t.Errorf("limit 1: total %d, hits %d", r.Total, len(r.Hits))
+	}
+
+	// A task ID finds its task, in capitals or not.
+	r, _ = s.Search(ctx, SearchQuery{Text: "nl-2"})
+	if got := refs(r); len(got) == 0 || got[0] != drop.Ref() {
+		t.Errorf("nl-2: got %v", got)
+	}
+
+	// Characters that are operators in a tsquery are only text.
+	for _, text := range []string{`'`, `\`, `a'b`, `:*`, `& | ! ( )`, `<->`, `"guest`, `guest:*A`, `the`, `''''`, `\'`} {
+		if _, err := s.Search(ctx, SearchQuery{Text: text}); err != nil {
+			t.Errorf("%q: %v", text, err)
+		}
+	}
+	r, _ = s.Search(ctx, SearchQuery{Text: "   "})
+	if r.Total != 0 || r.Hits != nil {
+		t.Errorf("empty: %+v", r)
+	}
 }

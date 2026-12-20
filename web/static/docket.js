@@ -5,10 +5,13 @@
 // back. Without this file, Docket still works with links and forms. With it:
 // - links and forms go through fetch, and the new page replaces the old <body>, so
 //   the page does not flash and the selected row stays where it was;
-// - the keys in the spec work: j k Enter s t f e c r v h l Esc ⌘Enter, and the edit-mode keys;
+// - the keys in the spec work: j k Enter s t f e c r v h l / Esc ⌘K ⌘Enter, and the edit-mode keys;
 // - on the board, a card can be dragged to another column;
 // - on the Notes page, ⌘Enter makes a task from the selected line, or in edit mode
-//   from the line with the cursor.
+//   from the line with the cursor;
+// - the command palette (⌘K, c) runs commands, goes to tasks, projects and views, and
+//   adds a task from one line;
+// - the Search screen shows results while the user types.
 
 (() => {
   'use strict';
@@ -17,7 +20,8 @@
   const $$ = (sel, el = document) => [...el.querySelectorAll(sel)];
 
   // Query parameters that only carry a reopened dialog. They leave the address bar.
-  const DIALOG_PARAMS = ['dialog', 'err', 'field', 'name', 'key', 'color', 'title', 'type', 'project'];
+  // "made" carries the ID of a new task, for the note that names it.
+  const DIALOG_PARAMS = ['dialog', 'err', 'field', 'sig', 'name', 'key', 'color', 'title', 'type', 'project', 'made'];
 
   // ---------- Page swap ----------
 
@@ -28,6 +32,8 @@
   // Visits run one after the other, so fast key presses apply in order. opts may be a
   // function: it runs when the visit's turn comes, after the earlier visits have swapped
   // the page, so it reads the page as it is then. If it gives null, the visit is skipped.
+  // The promise gives true when the page was put in place, or else the message that the
+  // user saw, or false.
   function visit(url, opts = {}) {
     queue = queue.then(() => {
       const o = typeof opts === 'function' ? opts() : opts;
@@ -37,6 +43,7 @@
   }
 
   async function load(url, { method = 'GET', body = null, push = true } = {}) {
+    const from = location.pathname + location.search;
     const sel = selectedRow();
     const prev = {
       id: sel ? rowId(sel) : null,
@@ -50,36 +57,38 @@
     try {
       res = await fetch(url, { method, body, credentials: 'same-origin', headers: { Accept: 'text/html' } });
     } catch {
-      toast('Docket cannot reach the server.');
-      return;
+      return toast('Docket cannot reach the server.');
     }
     // A change to something that is gone, for example a step removed in another tab:
     // stay on this page, bring it up to date, and say so.
     if (res.status === 404 && method !== 'GET') {
       await load(location.href, { push: false });
-      toast('That is gone, perhaps changed in another tab. The page now shows the latest.');
-      return;
+      return toast('That is gone, perhaps changed in another tab. The page now shows the latest.');
     }
     // The notes changed after this page loaded. In edit mode the typed text stays, so the
     // user can copy it; otherwise the page shows the latest notes.
     if (res.status === 409 && method !== 'GET') {
       const text = (await res.text()).trim();
       if ($('[data-edit]')) {
-        toast(`${text} Copy your text, then reload the page to see the latest.`, 12000);
-        return;
+        return toast(`${text} Copy your text, then reload the page to see the latest.`, 12000);
       }
       await load(location.href, { push: false });
-      toast(`${text} The page now shows the latest.`);
-      return;
+      return toast(`${text} The page now shows the latest.`);
     }
     if (!res.ok && res.status !== 404) {
       const text = (await res.text()).trim();
-      toast(res.status >= 500 || !text ? 'Something went wrong. The change was not saved.' : text);
-      return;
+      return toast(res.status >= 500 || !text ? 'Something went wrong. The change was not saved.' : text);
     }
     const doc = new DOMParser().parseFromString(await res.text(), 'text/html');
-    // A floating menu lives in the old body, so it goes with it.
+    // A floating menu and the palette live in the old body, so they go with it. An open
+    // palette opens again on the new page, with the text in it. A search that is still
+    // on its way is for the old page.
     closeMenu();
+    const paletteText = pal ? pal.input.value : null;
+    pal = null;
+    clearTimeout(searchTimer);
+    searchSeq++;
+    searchStale = false;
     document.title = doc.title;
     document.body.replaceWith(doc.body);
 
@@ -96,7 +105,11 @@
     // On a narrow screen the task panel sits below the list, so a newly opened task scrolls into view.
     const opened = panel();
     if (!samePage && opened && window.innerWidth < 960) opened.scrollIntoView({ block: 'start' });
+    // Esc on the Search screen goes back to the screen that the user came from.
+    if (location.pathname === '/search' && prev.path !== '/search') rememberSearchFrom(from);
     init(prev, samePage);
+    if (paletteText !== null && !$('dialog[open]')) openPalette(paletteText);
+    return true;
   }
 
   function cleanURL(href) {
@@ -107,7 +120,8 @@
 
   // post sends one change, then shows the page that the server redirects to. fields may
   // be a function, which runs when the post's turn comes (see visit); null skips the post.
-  // back is read then too, so it is the page that the earlier visits led to.
+  // back is read then too, so it is the page that the earlier visits led to. The promise
+  // gives what visit gives.
   function post(action, fields) {
     return visit(action, () => {
       const f = typeof fields === 'function' ? fields() : fields;
@@ -123,13 +137,27 @@
   // type and flag, or null if the page no longer shows it.
   const liveTask = (ref) => $(`[data-task="${CSS.escape(ref)}"][data-status]`);
 
+  // toast shows a short message at the foot of the window, and gives the message.
   function toast(text, ms = 5000) {
     const el = $('[data-toast]');
-    if (!el) return;
+    if (!el) return text;
     el.textContent = text;
     el.hidden = false;
     clearTimeout(toast.timer);
     toast.timer = setTimeout(() => { el.hidden = true; }, ms);
+    return text;
+  }
+
+  // The server shows a note when the user made a task, for example "Made HR-12". It came
+  // with the page, so it is put in again for screen readers to read, and then it goes.
+  function serverToast() {
+    const el = $('[data-toast]');
+    if (!el || el.hidden) return;
+    const nodes = [...el.childNodes];
+    el.replaceChildren();
+    requestAnimationFrame(() => el.append(...nodes));
+    clearTimeout(toast.timer);
+    toast.timer = setTimeout(() => { el.hidden = true; }, 6000);
   }
 
   // init runs after the first load and after each swap.
@@ -157,6 +185,15 @@
       field.setSelectionRange(field.value.length, field.value.length);
     }
     initNotes();
+    serverToast();
+
+    // On arrival at the Search screen, the cursor is in the search box.
+    const search = $('[data-search-input]');
+    if (search && !samePage && !$('dialog[open]')) {
+      search.focus();
+      search.setSelectionRange(search.value.length, search.value.length);
+    }
+    if (search && !selectedRow() && rows().length) select(rows()[0], false);
 
     $$('[data-key-input]').forEach((input) => {
       input.dataset.edited = String(input.value !== '');
@@ -340,6 +377,10 @@
     } else if (t.matches('[data-key-input]')) {
       t.dataset.edited = String(t.value !== '');
       checkKey(t);
+    } else if (t.matches('[data-search-input]')) {
+      searchSoon();
+    } else if (pal && t === pal.input) {
+      paletteChanged();
     }
   });
 
@@ -600,6 +641,387 @@
     }
   }
 
+  // ---------- Search ----------
+
+  // While the user types, the results part of the Search screen is fetched again and
+  // put in place. The search box stays as it is, with the cursor and the typed text.
+  // searchSeq drops an answer that a later search or a page swap has made old.
+  // searchStale is true from a key press until its results are on the page.
+  let searchTimer = null;
+  let searchSeq = 0;
+  let searchStale = false;
+
+  function searchSoon() {
+    searchStale = true;
+    clearTimeout(searchTimer);
+    searchTimer = setTimeout(runSearch, 120);
+  }
+
+  async function runSearch() {
+    clearTimeout(searchTimer);
+    const form = $('[data-search-form]');
+    if (!form) return;
+    const params = new URLSearchParams(new FormData(form));
+    if (!params.get('q')?.trim()) params.delete('q');
+    const url = `/search${params.size ? `?${params}` : ''}`;
+    const n = ++searchSeq;
+    let res;
+    try {
+      res = await fetch(url, { credentials: 'same-origin', headers: { Accept: 'text/html' } });
+    } catch {
+      return;
+    }
+    if (!res.ok) return;
+    const doc = new DOMParser().parseFromString(await res.text(), 'text/html');
+    const fresh = $('[data-search-results]', doc);
+    const old = $('[data-search-results]');
+    if (n !== searchSeq || !fresh || !old) return;
+    old.replaceWith(fresh);
+    searchStale = false;
+    document.title = doc.title;
+    history.replaceState(null, '', url);
+    if (rows().length) select(rows()[0], false);
+  }
+
+  const SEARCH_FROM = 'docket:search-from';
+
+  function rememberSearchFrom(path) {
+    try {
+      sessionStorage.setItem(SEARCH_FROM, path);
+    } catch {
+      // No session storage: Esc goes to Now.
+    }
+  }
+
+  // searchBack goes back to the screen that the user came to Search from.
+  function searchBack() {
+    let to = null;
+    try {
+      to = sessionStorage.getItem(SEARCH_FROM);
+    } catch {
+      // as above
+    }
+    visit(to && to.startsWith('/') && !to.startsWith('//') ? to : '/');
+  }
+
+  function searchKey(e) {
+    if (e.metaKey || e.ctrlKey || e.altKey) return;
+    switch (e.key) {
+      case 'ArrowDown':
+        move(1);
+        break;
+      case 'ArrowUp':
+        move(-1);
+        break;
+      case 'Enter': {
+        // The results may be older than the text: then they come up to date first.
+        const open = () => {
+          const row = selectedRow();
+          if (row && $('[data-search-input]') === e.target) visit(rowLink(row).href);
+        };
+        if (searchStale) runSearch().then(open);
+        else open();
+        break;
+      }
+      case 'Escape':
+        searchBack();
+        break;
+      default:
+        return;
+    }
+    e.preventDefault();
+  }
+
+  // ---------- Command palette ----------
+
+  // The type tags and their labels, as the server has them (internal/quick, store.Type).
+  const TYPE_TAGS = { bug: 'bugfix', bugfix: 'bugfix', enhancement: 'enhancement', feature: 'feature' };
+  const TYPE_LABELS = { feature: ['Feature', 'label-info'], enhancement: ['Enhancement', 'label-success'], bugfix: ['Bug fix', 'label-important'] };
+
+  // parseQuick reads a quick-add line, for example "hr fix log tailing #bug !now", as the
+  // server does: the first word is the project key when isKey says so, and a type tag
+  // and !now can be anywhere. The palette uses it to show what Enter will make.
+  function parseQuick(line, isKey) {
+    let words = line.split(/\s+/).filter(Boolean);
+    const t = { key: '', title: '', type: '', flag: false };
+    if (words.length && isKey(words[0].toUpperCase())) {
+      t.key = words[0].toUpperCase();
+      words = words.slice(1);
+    }
+    const title = [];
+    words.forEach((w) => {
+      const lower = w.toLowerCase();
+      if (lower.startsWith('#') && Object.hasOwn(TYPE_TAGS, lower.slice(1))) t.type = TYPE_TAGS[lower.slice(1)];
+      else if (lower === '!now') t.flag = true;
+      else title.push(w);
+    });
+    t.title = title.join(' ');
+    return t;
+  }
+
+  // pal is the open palette: its elements, the option that Enter runs, and the tasks for
+  // Go to that came from the server for the text in the box.
+  let pal = null;
+
+  function openPalette(text = '', error = '') {
+    closeMenu();
+    $$('dialog[open]').forEach((d) => d.close());
+    const d = $('[data-palette]');
+    if (!d) return;
+    const hint = $('[data-palette-hint]', d);
+    pal = {
+      d,
+      input: $('[data-palette-input]', d),
+      list: $('[data-palette-list]', d),
+      hint,
+      hintHTML: hint.innerHTML,
+      items: $('template[data-palette-items]', d).content,
+      active: null,
+      picked: false, // the user chose the active option with the arrows or the pointer
+      tasks: [],
+      tasksFor: null,
+      timer: null,
+    };
+    pal.input.value = text;
+    d.showModal();
+    pal.input.focus();
+    renderPalette();
+    if (error) showPaletteError(error);
+  }
+
+  function closePalette() {
+    if (pal?.d.open) pal.d.close();
+    pal = null;
+  }
+
+  function showPaletteError(text) {
+    pal.hint.textContent = text;
+    pal.hint.classList.add('is-error');
+  }
+
+  const paletteIcon = (name) => $(`[data-icon="${name}"]`, pal.items).firstElementChild.cloneNode(true);
+
+  function el(tag, className, text) {
+    const e = document.createElement(tag);
+    if (className) e.className = className;
+    if (text) e.textContent = text;
+    return e;
+  }
+
+  // taskOption is the Create option for a quick-add line: what Enter will make.
+  function taskOption(q, project) {
+    const o = el('div', 'opt');
+    o.setAttribute('role', 'option');
+    o.dataset.id = 'create:task';
+    o.dataset.create = '';
+    const grow = el('span', 'grow');
+    const name = el('strong', '', project.dataset.name);
+    if (project.hasAttribute('data-archived')) {
+      o.classList.add('is-disabled');
+      o.setAttribute('aria-disabled', 'true');
+      grow.append(name, ' is archived. Restore it to add tasks.');
+      o.append(paletteIcon('plus'), grow);
+      return o;
+    }
+    grow.append('New task in ', name, `: ${q.title}`);
+    const [label, cls] = TYPE_LABELS[q.type || 'feature'];
+    o.append(paletteIcon('plus'), grow, el('span', `label ${cls}`, label));
+    if (q.flag) o.append(paletteIcon('flag'));
+    return o;
+  }
+
+  function searchOption(text) {
+    const o = el('div', 'opt');
+    o.setAttribute('role', 'option');
+    o.dataset.id = 'search';
+    o.dataset.href = `/search?${new URLSearchParams({ q: text })}`;
+    o.append(paletteIcon('search'), el('span', 'grow', `Search for “${text}”`));
+    return o;
+  }
+
+  // fetchTasks asks the server for the tasks that match the words, in one project when
+  // the line starts with its key. The answer comes a little later and redraws the list.
+  function fetchTasks(words, key) {
+    const id = `${key}\n${words}`;
+    if (pal.tasksFor === id) return;
+    const p = pal;
+    p.tasksFor = id;
+    p.tasks = [];
+    clearTimeout(p.timer);
+    if (!words) return;
+    p.timer = setTimeout(async () => {
+      const params = new URLSearchParams({ q: words });
+      if (key) params.set('project', key);
+      try {
+        const res = await fetch(`/goto?${params}`, { credentials: 'same-origin' });
+        if (!res.ok) return;
+        const tpl = document.createElement('template');
+        tpl.innerHTML = await res.text();
+        if (pal !== p || p.tasksFor !== id) return;
+        p.tasks = $$('.opt', tpl.content);
+        renderPalette();
+      } catch {
+        // No tasks for Go to; the rest of the palette still works.
+      }
+    }, 100);
+  }
+
+  // renderPalette builds the list for the text in the box. Create has the new task and
+  // the commands; Go to has the project of the key, the views and projects that match,
+  // the tasks from the server, and a search for the text.
+  function renderPalette() {
+    const { d, input, list, items } = pal;
+    const text = input.value.trim();
+    const words = text.toLowerCase().split(/\s+/).filter(Boolean);
+    const all = $$('.opt', items);
+    const projectFor = (key) => all.find((o) => o.dataset.key === key);
+    const q = parseQuick(text, (k) => Boolean(projectFor(k)));
+    const matches = (o) => {
+      const hay = o.dataset.match.toLowerCase().split(/\s+/);
+      return words.every((w) => hay.some((h) => h.startsWith(w)));
+    };
+    fetchTasks(q.title, q.key);
+
+    const target = projectFor(q.key || d.dataset.defaultKey);
+    const newTask = q.title && target ? taskOption(q, target) : null;
+    const commands = all.filter((o) => o.dataset.group === 'create' && (!words.length || matches(o)));
+    const keyProject = q.key ? projectFor(q.key) : null;
+    const places = all.filter((o) => o.dataset.group === 'goto' && o !== keyProject &&
+      (words.length ? matches(o) : !o.hasAttribute('data-archived')));
+    const create = [newTask, ...commands].filter(Boolean);
+    // The search is for the words of the title, without the key and the tags.
+    const goTo = [keyProject, ...places, ...pal.tasks, q.title ? searchOption(q.title) : null].filter(Boolean);
+
+    // Enter goes to the task when the line is its ID, for example nl-14. It runs the new
+    // task when the line asks for one with a key, a tag or !now; otherwise the first
+    // view, project or command whose name matches, or else the new task.
+    const ids = [...create, ...goTo].map((o) => o.dataset.id);
+    if (!pal.picked || !ids.includes(pal.active)) {
+      pal.picked = false;
+      // A place comes before a command, so a name never runs a command by chance:
+      // "nl" goes to Nightlight, and only "archive" picks Archive project.
+      const named = words.length ? [keyProject, ...places, ...commands].find(Boolean) : null;
+      const byID = pal.tasks.find((o) => o.dataset.id === `task:${text.toUpperCase()}`);
+      const first = byID || ((q.key || q.type || q.flag) && newTask ? newTask : named || newTask || create[0] || goTo[0]);
+      pal.active = first?.dataset.id ?? null;
+    }
+
+    list.replaceChildren();
+    let n = 0;
+    [['Create', create], ['Go to', goTo]].forEach(([label, opts]) => {
+      if (!opts.length) return;
+      const group = el('div');
+      group.setAttribute('role', 'group');
+      const head = el('h2', '', label);
+      head.id = `palette-${label === 'Create' ? 'create' : 'goto'}`;
+      group.setAttribute('aria-labelledby', head.id);
+      group.append(head);
+      opts.forEach((o) => {
+        const c = document.importNode(o, true);
+        c.id = `palette-opt-${n++}`;
+        group.append(c);
+      });
+      list.append(group);
+    });
+    markActive(false);
+  }
+
+  function markActive(scroll) {
+    let current = null;
+    $$('.opt', pal.list).forEach((o) => {
+      const on = o.dataset.id === pal.active;
+      o.classList.toggle('is-active', on);
+      o.setAttribute('aria-selected', String(on));
+      if (on) current = o;
+    });
+    if (current) {
+      pal.input.setAttribute('aria-activedescendant', current.id);
+      if (scroll) current.scrollIntoView({ block: 'nearest' });
+    } else {
+      pal.input.removeAttribute('aria-activedescendant');
+    }
+  }
+
+  function setActive(o, scroll = true) {
+    if (!o) return;
+    pal.active = o.dataset.id;
+    pal.picked = true;
+    markActive(scroll);
+  }
+
+  // pickProject puts the next project key (or with Shift the one before) at the start of
+  // the line, in place of the key that is there. Without a key, it starts from the
+  // project that the new task would go into.
+  function pickProject(step) {
+    const keys = (pal.d.dataset.keys || '').split(' ').filter(Boolean);
+    if (!keys.length) return;
+    const { input } = pal;
+    const line = input.value.replace(/^\s+/, '');
+    const first = line.split(/\s/, 1)[0].toUpperCase();
+    const isKey = Boolean($$('.opt', pal.items).find((o) => o.dataset.key === first));
+    const rest = isKey ? line.slice(first.length).replace(/^\s+/, '') : line;
+    const i = keys.indexOf(isKey ? first : pal.d.dataset.defaultKey);
+    const next = i < 0 ? keys[step > 0 ? 0 : keys.length - 1] : keys[(i + step + keys.length) % keys.length];
+    input.value = `${next.toLowerCase()} ${rest}`;
+    input.setSelectionRange(input.value.length, input.value.length);
+    paletteChanged();
+  }
+
+  function paletteChanged() {
+    pal.picked = false;
+    pal.hint.innerHTML = pal.hintHTML;
+    pal.hint.classList.remove('is-error');
+    renderPalette();
+  }
+
+  function runOption(o) {
+    if (!o || o.classList.contains('is-disabled')) return;
+    if (o.hasAttribute('data-create')) {
+      // The palette closes at once. If the server refuses the task, it opens again with
+      // the line, so nothing typed is lost.
+      const line = pal.input.value;
+      const key = pal.d.dataset.defaultKey;
+      closePalette();
+      post('/tasks', { quick: line, project: key }).then((done) => {
+        if (done !== true && !$('dialog[open]')) openPalette(line, typeof done === 'string' ? done : '');
+      });
+      return;
+    }
+    const command = o.dataset.command;
+    closePalette();
+    if (command === 'new-project') openDialog('new-project');
+    else if (command === 'archive-project') post(o.dataset.action, {});
+    else if (o.dataset.href) visit(o.dataset.href);
+  }
+
+  function paletteKey(e) {
+    const opts = $$('.opt', pal.list);
+    const i = opts.findIndex((o) => o.dataset.id === pal.active);
+    if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+      closePalette();
+    } else if (e.key === 'ArrowDown' || (e.ctrlKey && e.key === 'n')) {
+      if (opts.length) setActive(opts[(i + 1) % opts.length]);
+    } else if (e.key === 'ArrowUp' || (e.ctrlKey && e.key === 'p')) {
+      if (opts.length) setActive(opts[(i - 1 + opts.length) % opts.length]);
+    } else if (e.key === 'Enter') {
+      runOption(opts[i]);
+    } else if (e.key === 'Tab') {
+      pickProject(e.shiftKey ? -1 : 1);
+    } else {
+      return; // Esc closes the dialog natively.
+    }
+    e.preventDefault();
+  }
+
+  document.addEventListener('close', (e) => {
+    if (pal && e.target === pal.d) pal = null;
+  }, true);
+
+  document.addEventListener('mousemove', (e) => {
+    const o = pal && e.target.closest?.('[data-palette-list] .opt');
+    if (o && o.dataset.id !== pal.active) setActive(o, false);
+  });
+
   // ---------- Keyboard ----------
 
   const isTyping = (el) => el.matches?.('input, textarea, select, [contenteditable]') ?? false;
@@ -610,7 +1032,19 @@
       menuKey(e);
       return;
     }
+    if (pal) {
+      paletteKey(e);
+      return;
+    }
     const dialog = $('dialog[open]');
+    // ⌘K opens the command palette, also from a text box, but not over a dialog or an
+    // edit mode, whose typed text a command would lose.
+    if ((e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'k') {
+      if (dialog || e.target.closest?.('[data-edit]')) return;
+      e.preventDefault();
+      openPalette();
+      return;
+    }
     if (dialog) {
       // Esc closes a modal dialog natively.
       if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {
@@ -623,6 +1057,10 @@
     if (edit) {
       if (edit.matches('[data-notes-edit]')) notesKey(e, edit);
       else editKey(e, edit);
+      return;
+    }
+    if (e.target.matches?.('[data-search-input]')) {
+      searchKey(e);
       return;
     }
     // ⌘Enter on the Notes page makes a task from the selected line.
@@ -684,8 +1122,19 @@
         break;
       }
       case 'c':
-        openDialog('new-task');
+        openPalette();
         break;
+      case '/': {
+        // Search. On the Search screen, / goes back to the search box.
+        const box = $('[data-search-input]');
+        if (box) {
+          box.focus();
+          box.select();
+        } else {
+          visit('/search');
+        }
+        break;
+      }
       case 'h':
       case 'l':
         if (!moveCard(e.key === 'h' ? -1 : 1)) return;
@@ -705,6 +1154,10 @@
         break;
       }
       case 'Escape': {
+        if ($('[data-search-form]')) {
+          searchBack();
+          break;
+        }
         const close = $('[data-close]');
         if (!close) return;
         visit(close.href);
@@ -736,6 +1189,22 @@
     if (filter) {
       nowFilter = filter.dataset.filter;
       applyFilter();
+      return;
+    }
+    const option = pal && e.target.closest('[data-palette-list] .opt');
+    if (option) {
+      runOption(option);
+      return;
+    }
+    // A click on the backdrop, outside the palette's box, closes it.
+    if (pal && e.target === pal.d) {
+      const r = pal.d.getBoundingClientRect();
+      if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) closePalette();
+      return;
+    }
+    if (e.target.closest('[data-open-palette]')) {
+      e.preventDefault();
+      openPalette();
       return;
     }
     const opener = e.target.closest('[data-open-dialog]');
