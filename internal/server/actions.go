@@ -24,8 +24,7 @@ func (s *Server) createProject(w http.ResponseWriter, r *http.Request) {
 		s.serverError(w, r, err)
 		return
 	}
-	// Step 3 of the release plan opens the Notes page here.
-	redirect(w, r, "/p/"+p.Key)
+	redirect(w, r, "/p/"+p.Key+"/notes")
 }
 
 func (s *Server) projectAction(w http.ResponseWriter, r *http.Request) {
@@ -71,9 +70,53 @@ func (s *Server) projectAction(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		redirect(w, r, back(r))
+	case "notes":
+		// Save the notes. With make_line, also make a task from that line, and stay in edit mode.
+		version, _ := strconv.ParseInt(r.FormValue("version"), 10, 64)
+		makeLine, _ := strconv.Atoi(r.FormValue("make_line"))
+		_, err := s.store.SaveNotes(ctx, project.ID, r.FormValue("body"), version, makeLine)
+		if s.notesError(w, r, err) {
+			return
+		}
+		to := "/p/" + project.Key + "/notes"
+		if makeLine > 0 {
+			to += "?edit=1"
+		}
+		redirect(w, r, to)
+	case "make-task":
+		line, err := strconv.Atoi(r.FormValue("line"))
+		if err != nil {
+			http.Error(w, "Pick a line of the notes.", http.StatusBadRequest)
+			return
+		}
+		version, _ := strconv.ParseInt(r.FormValue("version"), 10, 64)
+		_, err = s.store.MakeTask(ctx, project.ID, line, version)
+		if s.notesError(w, r, err) {
+			return
+		}
+		redirect(w, r, back(r))
 	default:
 		s.notFound(w, r)
 	}
+}
+
+// notesError answers a change to the notes that failed, and gives true if it did.
+// The page stays as it is, with the text that the user typed: docket.js shows the message.
+func (s *Server) notesError(w http.ResponseWriter, r *http.Request, err error) bool {
+	var v *store.ValidationError
+	switch {
+	case err == nil:
+		return false
+	case errors.As(err, &v):
+		http.Error(w, v.Msg, http.StatusUnprocessableEntity)
+	case errors.Is(err, store.ErrNotesChanged):
+		http.Error(w, err.Error(), http.StatusConflict)
+	case errors.Is(err, store.ErrNotFound):
+		s.notFound(w, r)
+	default:
+		s.serverError(w, r, err)
+	}
+	return true
 }
 
 func (s *Server) createTask(w http.ResponseWriter, r *http.Request) {

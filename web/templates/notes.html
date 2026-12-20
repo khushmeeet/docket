@@ -1,0 +1,48 @@
+{{define "main"}}{{$d := .Data}}{{$p := $d.Head.Project}}
+<main class="main">
+{{template "project-head" dict "Head" $d.Head "URI" .URI}}
+{{if $d.Edit}}
+<form method="post" action="/p/{{$p.Key}}/notes" class="notes-edit" aria-label="Edit {{$p.Name}} notes" data-edit data-notes-edit>
+<input type="hidden" name="back" value="/p/{{$p.Key}}/notes">
+<input type="hidden" name="version" value="{{$d.Version}}">
+<input type="hidden" name="make_line" value="" data-make-line>
+<label for="notes-body" class="visually-hidden">Notes, in Markdown</label>
+<textarea id="notes-body" name="body" class="input-block" rows="{{$d.Rows}}" placeholder="Plans, ideas and bugs, in Markdown. Start a line with - to make a list." data-autofocus>
+{{$d.Body}}</textarea>
+<div class="hints">
+<span><kbd class="kbd">⌘↵</kbd> make a task from the line with the cursor</span>
+<span><kbd class="kbd">#bug</kbd> <kbd class="kbd">#enhancement</kbd> set the type</span>
+<span><kbd class="kbd">esc</kbd> save</span>
+<span class="spacer"></span>
+<a href="/p/{{$p.Key}}/notes" class="btn btn-small">Cancel</a>
+<button type="submit" class="btn btn-small btn-primary">Save</button>
+</div>
+</form>
+{{else}}
+<article class="notes" aria-label="{{$p.Name}} notes" data-notes>
+{{if $d.HTML}}{{$d.HTML}}{{else}}
+<div class="empty">
+<p>No notes yet. Write plans, ideas and bugs here. Any line can become a task.</p>
+{{if $d.Editable}}<a href="/p/{{$p.Key}}/notes?edit=1" class="btn btn-small">Write notes<kbd class="kbd">E</kbd></a>{{end}}
+</div>
+{{end}}
+</article>
+{{if $d.Editable}}
+<form id="note-make" method="post" action="/p/{{$p.Key}}/make-task" hidden>
+<input type="hidden" name="back" value="{{.URI}}">
+<input type="hidden" name="version" value="{{$d.Version}}" data-notes-version>
+</form>
+{{end}}
+<div class="hints">
+{{if $d.HTML}}<span><kbd class="kbd">j</kbd> <kbd class="kbd">k</kbd> select a line</span>
+<span><kbd class="kbd">↵</kbd> open its task</span>
+{{if $d.Editable}}<span><kbd class="kbd">⌘↵</kbd> make a task from the line</span>
+<span><kbd class="kbd">#bug</kbd> <kbd class="kbd">#enhancement</kbd> set the type</span>{{end}}{{end}}
+{{if $d.Editable}}<span><kbd class="kbd">e</kbd> edit the notes</span>{{end}}
+<span><kbd class="kbd">v</kbd> next view</span>
+{{if $d.Editable}}<span class="spacer"></span>
+<a href="/p/{{$p.Key}}/notes?edit=1" class="btn btn-small" data-edit-link>Edit</a>{{end}}
+</div>
+{{end}}
+</main>
+{{end}}

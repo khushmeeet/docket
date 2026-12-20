@@ -23,7 +23,7 @@
 {{end}}
 
 {{/* The head of the project screens. Takes dict "Head" projectHeader, "URI" the page's URI.
-     The view switch has a link for each view; v moves to the one after the current one. */}}
+     The view switch has a link for each view: list, board, notes. v moves to the one after the current one. */}}
 {{define "project-head"}}{{$p := .Head.Project}}{{$view := .Head.View}}
 <div class="page-title">
 <h1>{{$p.Name}}</h1>
@@ -38,7 +38,7 @@
 <div class="progress" aria-hidden="true"><div class="bar" style="width: {{$p.Progress}}%"></div></div>
 <span class="spacer"></span>
 <nav class="btn-group" aria-label="View">
-<a href="/p/{{$p.Key}}" class="btn btn-small{{if eq $view "list"}} active{{end}}"{{if eq $view "list"}} aria-current="page"{{end}} data-view>List</a><a href="/p/{{$p.Key}}/board" class="btn btn-small{{if eq $view "board"}} active{{end}}"{{if eq $view "board"}} aria-current="page"{{end}} data-view>Board</a>
+<a href="/p/{{$p.Key}}" class="btn btn-small{{if eq $view "list"}} active{{end}}"{{if eq $view "list"}} aria-current="page"{{end}} data-view>List</a><a href="/p/{{$p.Key}}/board" class="btn btn-small{{if eq $view "board"}} active{{end}}"{{if eq $view "board"}} aria-current="page"{{end}} data-view>Board</a><a href="/p/{{$p.Key}}/notes" class="btn btn-small{{if eq $view "notes"}} active{{end}}"{{if eq $view "notes"}} aria-current="page"{{end}} data-view>Notes</a>
 </nav>
 </div>
 {{end}}
@@ -122,7 +122,7 @@
 <div class="dialog-head"><h3 id="np-head">New project</h3><kbd class="kbd">esc</kbd></div>
 {{template "project-fields" dict "ID" "np" "Name" $name "Key" $key "Color" $color "Locked" false "Used" .UsedKeys "Err" $err "Field" $field "Colors" .Colors}}
 <div class="dialog-foot">
-<span class="note">It opens on its task list.</span>
+<span class="note">It opens on its notes.</span>
 <button type="submit" class="btn" formmethod="dialog" formnovalidate>Cancel</button>
 <button type="submit" class="btn btn-primary">Create project<kbd class="kbd">⌘↵</kbd></button>
 </div>
