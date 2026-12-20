@@ -258,3 +258,64 @@ func TestInboxGroupsByProject(t *testing.T) {
 		t.Errorf("%d groups named Work, want 2", n)
 	}
 }
+
+func TestBoard(t *testing.T) {
+	ts := testServer(t)
+	post(t, ts, "/projects", url.Values{"name": {"Nightlight"}, "key": {"NL"}, "color": {"#E9B83A"}})
+	for _, title := range []string{"one", "two", "three", "four", "five", "six", "seven"} {
+		post(t, ts, "/tasks", url.Values{"project": {"NL"}, "title": {title}})
+	}
+	for _, ref := range []string{"NL-1", "NL-2", "NL-3", "NL-4"} {
+		post(t, ts, "/t/"+ref+"/status", url.Values{"status": {"done"}})
+	}
+	post(t, ts, "/t/NL-5/status", url.Values{"status": {"todo"}})
+	post(t, ts, "/t/NL-6/flag", url.Values{"flagged": {"true"}})
+	post(t, ts, "/t/NL-6/edit", url.Values{"title": {"six"}, "step_id": {"0", "0"}, "step_text": {"a", "b"}})
+	post(t, ts, "/t/NL-6/status", url.Values{"status": {"doing"}})
+
+	code, body := get(t, ts, "/p/NL/board")
+	if code != 200 {
+		t.Fatalf("board: %d", code)
+	}
+	wantContains(t, body,
+		`data-col="inbox"`, `data-col="todo"`, `data-col="doing"`, `data-col="done"`,
+		`Inbox <small>1</small>`, `To do <small>1</small>`, `Doing <small>1</small>`, `Done <small>4</small>`,
+		`data-task="NL-7"`, `data-task="NL-5"`, `aria-label="Flagged"`, `0/2`, "0 of 2 steps done",
+		"+ 1 earlier", "+ Add task", `href="/p/NL/board" class="btn btn-small active" aria-current="page" data-view`)
+	// The Done column shows the three most recently done tasks: NL-4, NL-3 and NL-2.
+	if strings.Contains(body, `data-task="NL-1"`) {
+		t.Error("the Done column shows more than the three most recent tasks")
+	}
+	if i, j := strings.Index(body, `data-task="NL-4"`), strings.Index(body, `data-task="NL-2"`); i < 0 || j < i {
+		t.Error("the Done column does not show the most recently done task first")
+	}
+
+	_, body = get(t, ts, "/p/NL/board?done=1")
+	wantContains(t, body, `data-task="NL-1"`, "Show recent only")
+
+	// A card moves to a different column with the status form, and the board shows again.
+	code, loc := post(t, ts, "/t/NL-7/status", url.Values{"status": {"doing"}, "back": {"/p/NL/board"}})
+	wantRedirect(t, code, loc, "/p/NL/board")
+	_, body = get(t, ts, "/p/NL/board")
+	wantContains(t, body, `Inbox <small>0</small>`, `Doing <small>2</small>`)
+
+	// The list has the view switch too, with List current.
+	_, body = get(t, ts, "/p/NL")
+	wantContains(t, body, `href="/p/NL" class="btn btn-small active" aria-current="page" data-view`, `href="/p/NL/board" class="btn btn-small" data-view`)
+
+	code, _ = get(t, ts, "/p/nl/board?done=1")
+	if code != http.StatusMovedPermanently {
+		t.Errorf("/p/nl/board: %d, want 301", code)
+	}
+	if code, _ := get(t, ts, "/p/XX/board"); code != 404 {
+		t.Errorf("/p/XX/board: %d, want 404", code)
+	}
+
+	// An archived project has no Add task link: its tasks cannot be added to.
+	post(t, ts, "/p/NL/archive", url.Values{})
+	_, body = get(t, ts, "/p/NL/board")
+	wantContains(t, body, "Archived", "Restore")
+	if strings.Contains(body, "+ Add task") {
+		t.Error("an archived project's board has Add task")
+	}
+}

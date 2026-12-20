@@ -5,7 +5,8 @@
 // back. Without this file, Docket still works with links and forms. With it:
 // - links and forms go through fetch, and the new page replaces the old <body>, so
 //   the page does not flash and the selected row stays where it was;
-// - the keys in the spec work: j k Enter s t f e c r Esc, and the edit-mode keys.
+// - the keys in the spec work: j k Enter s t f e c r v h l Esc, and the edit-mode keys;
+// - on the board, a card can be dragged to another column.
 
 (() => {
   'use strict';
@@ -366,6 +367,90 @@
     }
   }
 
+  // ---------- Board ----------
+
+  // placeCard moves a card to a column at once, then saves its new status. The page
+  // that the server sends back puts it in its exact place. The status to send is
+  // checked when the post's turn comes, so a card that is already there is not sent again.
+  function placeCard(card, col) {
+    const from = card.closest('[data-col]');
+    const status = col.dataset.col;
+    if (from === col) return;
+    const cards = $('.col-cards', col);
+    // Done shows the most recently done task first; the other columns the newest task first.
+    const seq = (c) => Number(c.dataset.task.split('-').pop());
+    const before = status === 'done' ? cards.firstElementChild : [...cards.children].find((c) => seq(c) < seq(card));
+    cards.insertBefore(card, before || null);
+    card.classList.toggle('is-done', status === 'done');
+    if (from) bumpCount(from, -1);
+    bumpCount(col, 1);
+    select(card);
+    const ref = card.dataset.task;
+    post(`/t/${ref}/status`, () => (liveTask(ref)?.dataset.status === status ? null : { status }));
+  }
+
+  function bumpCount(col, n) {
+    const count = $('.col-head small', col);
+    if (count) count.textContent = String(Number(count.textContent) + n);
+  }
+
+  // h and l move the selected card one column to the left or right.
+  function moveCard(step) {
+    const card = selectedRow();
+    if (!card || !card.matches('.card')) return false;
+    const cols = $$('[data-col]');
+    const to = cols[cols.indexOf(card.closest('[data-col]')) + step];
+    if (to) placeCard(card, to);
+    return true;
+  }
+
+  // Drag a card to a column. The column under the card is marked. The drag carries the
+  // task ID in its own type, so other drags, such as files or text, are not taken as cards.
+  const CARD_TYPE = 'application/x-docket-task';
+  const isCardDrag = (e) => e.dataTransfer?.types.includes(CARD_TYPE);
+  const unmarkColumns = (except) => $$('[data-col].is-over').forEach((c) => { if (c !== except) c.classList.remove('is-over'); });
+
+  document.addEventListener('dragstart', (e) => {
+    const card = e.target.closest?.('.card[data-task]');
+    if (!card) return;
+    closeMenu();
+    card.classList.add('is-dragging');
+    e.dataTransfer.effectAllowed = 'move';
+    e.dataTransfer.setData(CARD_TYPE, card.dataset.task);
+    e.dataTransfer.setData('text/plain', card.dataset.task);
+  });
+
+  document.addEventListener('dragover', (e) => {
+    const col = isCardDrag(e) && e.target.closest?.('[data-col]');
+    if (!col) return;
+    e.preventDefault();
+    e.dataTransfer.dropEffect = 'move';
+    unmarkColumns(col);
+    col.classList.add('is-over');
+  });
+
+  document.addEventListener('dragleave', (e) => {
+    const col = e.target.closest?.('[data-col]');
+    if (col && !col.contains(e.relatedTarget)) col.classList.remove('is-over');
+  });
+
+  document.addEventListener('drop', (e) => {
+    const col = isCardDrag(e) && e.target.closest?.('[data-col]');
+    if (!col) return;
+    e.preventDefault();
+    unmarkColumns(null);
+    // An earlier change may have swapped the page during the drag, so find the card as it is now.
+    const card = $(`.card[data-task="${CSS.escape(e.dataTransfer.getData(CARD_TYPE))}"]`);
+    if (card) placeCard(card, col);
+  });
+
+  // After a swap during the drag, dragend fires on a card that left the page, so it
+  // does not reach here; the new page has no marks to clear then.
+  document.addEventListener('dragend', () => {
+    $$('.card.is-dragging').forEach((c) => c.classList.remove('is-dragging'));
+    unmarkColumns(null);
+  });
+
   // ---------- Keyboard ----------
 
   const isTyping = (el) => el.matches?.('input, textarea, select, [contenteditable]') ?? false;
@@ -440,6 +525,18 @@
       case 'c':
         openDialog('new-task');
         break;
+      case 'h':
+      case 'l':
+        if (!moveCard(e.key === 'h' ? -1 : 1)) return;
+        break;
+      case 'v': {
+        // The next project view: list, board, and back to the list.
+        const views = $$('[data-view]');
+        if (!views.length) return;
+        const i = views.findIndex((a) => a.getAttribute('aria-current') === 'page');
+        visit(views[(i + 1) % views.length].href);
+        break;
+      }
       case 'r': {
         const button = selectedRow() && $('[data-restore]', selectedRow());
         if (!button) return;

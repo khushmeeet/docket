@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"os"
+	"slices"
 	"sort"
 	"sync"
 	"testing"
@@ -355,5 +356,56 @@ func TestExport(t *testing.T) {
 	}
 	if out.Tasks[0].ID != "NL-1" || len(out.Tasks[0].Checklist) != 1 || out.Tasks[0].Checklist[0].Text != "one" {
 		t.Fatalf("task %+v", out.Tasks[0])
+	}
+}
+
+// The Done column of the board shows the most recently done tasks: not the newest
+// tasks, and not the ones that the user archived alone.
+func TestDoneTasks(t *testing.T) {
+	s := testStore(t)
+	ctx := context.Background()
+	p := mustProject(t, s, "Nightlight", "NL")
+	var tasks []Task
+	for _, title := range []string{"one", "two", "three", "four", "five"} {
+		tasks = append(tasks, mustTask(t, s, p, title))
+	}
+	mustTask(t, s, p, "open")
+	// Done in the order NL-4, NL-1, NL-3, NL-5, NL-2; then NL-5 is archived alone.
+	for _, i := range []int{3, 0, 2, 4, 1} {
+		if err := s.SetStatus(ctx, tasks[i].ID, StatusDone); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// Set the done dates apart, so the order does not depend on the clock.
+	for n, i := range []int{3, 0, 2, 4, 1} {
+		if _, err := s.pool.Exec(ctx, `UPDATE tasks SET done_at = '2026-01-01'::timestamptz + make_interval(mins => $2) WHERE id = $1`,
+			tasks[i].ID, n); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := s.ArchiveTask(ctx, tasks[4].ID); err != nil {
+		t.Fatal(err)
+	}
+
+	refs := func(ts []Task) []string {
+		var out []string
+		for _, t := range ts {
+			out = append(out, t.Ref())
+		}
+		return out
+	}
+	recent, err := s.DoneTasks(ctx, p.ID, 3)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, want := refs(recent), []string{"NL-2", "NL-3", "NL-1"}; !slices.Equal(got, want) {
+		t.Errorf("3 most recent: %v, want %v", got, want)
+	}
+	all, err := s.DoneTasks(ctx, p.ID, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, want := refs(all), []string{"NL-2", "NL-3", "NL-1", "NL-4"}; !slices.Equal(got, want) {
+		t.Errorf("all: %v, want %v", got, want)
 	}
 }

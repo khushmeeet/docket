@@ -41,7 +41,7 @@ type staticFile struct {
 	ctype string
 }
 
-var pageNames = []string{"now", "inbox", "archive", "project", "notfound"}
+var pageNames = []string{"now", "inbox", "archive", "project", "board", "notfound"}
 
 // New parses the templates and reads the static files from the embedded web.FS.
 func New(st *store.Store, log *slog.Logger) (*Server, error) {
@@ -109,6 +109,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /archive", s.archivePage)
 	mux.HandleFunc("GET /p/{key}", s.projectPage)
 	mux.HandleFunc("GET /p/{key}/{seq}", s.projectPage)
+	mux.HandleFunc("GET /p/{key}/board", s.boardPage)
 	mux.HandleFunc("GET /export.json", s.export)
 	mux.HandleFunc("GET /static/", s.serveStatic)
 	mux.HandleFunc("GET /favicon.ico", func(w http.ResponseWriter, r *http.Request) {

@@ -80,6 +80,17 @@ func (s *Store) ProjectTasks(ctx context.Context, projectID int64, withDone bool
 		ORDER BY t.status = 'done', t.done_at DESC NULLS LAST, t.seq DESC`, projectID, withDone)
 }
 
+// DoneTasks gives the done tasks of one project that the user did not archive alone,
+// the most recently done first. limit 0 gives all of them.
+func (s *Store) DoneTasks(ctx context.Context, projectID int64, limit int) ([]Task, error) {
+	var n any // NULL: LIMIT NULL is no limit
+	if limit > 0 {
+		n = limit
+	}
+	return s.tasks(ctx, `t.project_id = $1 AND t.archived_at IS NULL AND t.status = 'done'
+		ORDER BY t.done_at DESC NULLS LAST, t.seq DESC LIMIT $2`, projectID, n)
+}
+
 // ArchivedTasks gives the tasks that the user archived alone, the most recent first.
 // The tasks of an archived project show with the project, so they are not here.
 func (s *Store) ArchivedTasks(ctx context.Context) ([]Task, error) {

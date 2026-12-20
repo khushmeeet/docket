@@ -1,18 +1,7 @@
-{{define "main"}}{{$d := .Data}}{{$p := $d.Project}}
+{{define "main"}}{{$d := .Data}}{{$p := $d.Head.Project}}
 <main class="split">
 <section class="list-pane" aria-label="{{$p.Name}} tasks">
-<div class="page-title">
-<h1>{{$p.Name}}</h1>
-<span class="label">{{$p.Key}}</span>
-{{if $p.Archived}}
-<span class="label">Archived</span>
-<form method="post" action="/p/{{$p.Key}}/restore" class="inline-form"><input type="hidden" name="back" value="{{.URI}}"><button type="submit" class="btn btn-small">Restore</button></form>
-{{else}}
-<a href="{{withDialog .URI "edit-project"}}" class="btn btn-small btn-square" aria-label="Edit project" title="Edit project" data-open-dialog="edit-project">{{editIcon}}</a>
-{{end}}
-<span class="meta">{{$p.Open}} open · {{$p.Done}} done</span>
-<div class="progress" aria-hidden="true"><div class="bar" style="width: {{$p.Progress}}%"></div></div>
-</div>
+{{template "project-head" dict "Head" $d.Head "URI" .URI}}
 <div class="tasks">
 {{range $d.Groups}}
 <h2 class="leader">{{.Status.Label}} <small>{{len .Tasks}}</small></h2>
@@ -30,6 +19,7 @@
 <span><kbd class="kbd">t</kbd> type</span>
 <span><kbd class="kbd">f</kbd> flag</span>
 <span><kbd class="kbd">c</kbd> new task</span>
+<span><kbd class="kbd">v</kbd> next view</span>
 </div>
 </section>
 {{with $d.Panel}}{{$t := .}}

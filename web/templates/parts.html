@@ -22,6 +22,31 @@
 {{define "row"}}{{$t := .T}}<a href="/p/{{$t.ProjectKey}}/{{$t.Seq}}" class="task-row{{if eq .Sel $t.Ref}} is-selected{{end}}{{if eq $t.Status "done"}} is-done{{end}}" data-row data-task="{{$t.Ref}}" data-flagged="{{$t.Flagged}}" data-status="{{$t.Status}}" data-type="{{$t.Type}}">{{statusIcon $t.Status}}<span class="task-id">{{$t.Ref}}</span><span class="title">{{$t.Title}}</span>{{if $t.Flagged}}{{flagIcon}}{{end}}{{if $t.ChecksTotal}}<span class="meta">{{$t.ChecksDone}} of {{$t.ChecksTotal}}</span>{{end}}{{if .Project}}<span class="meta"><span class="dot" style="width: 6px; height: 6px; background: {{$t.ProjectColor}}" aria-hidden="true"></span>{{$t.ProjectName}}</span>{{end}}<span class="label {{$t.Type.LabelClass}}">{{$t.Type.Label}}</span></a>
 {{end}}
 
+{{/* The head of the project screens. Takes dict "Head" projectHeader, "URI" the page's URI.
+     The view switch has a link for each view; v moves to the one after the current one. */}}
+{{define "project-head"}}{{$p := .Head.Project}}{{$view := .Head.View}}
+<div class="page-title">
+<h1>{{$p.Name}}</h1>
+<span class="label">{{$p.Key}}</span>
+{{if $p.Archived}}
+<span class="label">Archived</span>
+<form method="post" action="/p/{{$p.Key}}/restore" class="inline-form"><input type="hidden" name="back" value="{{.URI}}"><button type="submit" class="btn btn-small">Restore</button></form>
+{{else}}
+<a href="{{withDialog .URI "edit-project"}}" class="btn btn-small btn-square" aria-label="Edit project" title="Edit project" data-open-dialog="edit-project">{{editIcon}}</a>
+{{end}}
+<span class="meta">{{$p.Open}} open · {{$p.Done}} done</span>
+<div class="progress" aria-hidden="true"><div class="bar" style="width: {{$p.Progress}}%"></div></div>
+<span class="spacer"></span>
+<nav class="btn-group" aria-label="View">
+<a href="/p/{{$p.Key}}" class="btn btn-small{{if eq $view "list"}} active{{end}}"{{if eq $view "list"}} aria-current="page"{{end}} data-view>List</a><a href="/p/{{$p.Key}}/board" class="btn btn-small{{if eq $view "board"}} active{{end}}"{{if eq $view "board"}} aria-current="page"{{end}} data-view>Board</a>
+</nav>
+</div>
+{{end}}
+
+{{/* A board card. Takes the task. */}}
+{{define "card"}}<a href="/p/{{.ProjectKey}}/{{.Seq}}" class="card{{if eq .Status "done"}} is-done{{end}}" draggable="true" data-row data-task="{{.Ref}}" data-flagged="{{.Flagged}}" data-status="{{.Status}}" data-type="{{.Type}}"><span class="task-id">{{.Ref}}</span><span class="card-title">{{.Title}}</span><span class="card-meta"><span class="label {{.Type.LabelClass}}">{{.Type.Label}}</span>{{if .Flagged}}{{flagIcon}}{{end}}{{if .ChecksTotal}}<span class="checks">{{checkIcon}}<span aria-hidden="true">{{.ChecksDone}}/{{.ChecksTotal}}</span><span class="visually-hidden">{{.ChecksDone}} of {{.ChecksTotal}} steps done</span></span>{{end}}</span></a>
+{{end}}
+
 {{define "new-task-dialog"}}{{$open := eq .Dialog "new-task"}}
 <dialog id="new-task" class="dialog" aria-labelledby="nt-head"{{if $open}} open{{end}}>
 <form method="post" action="/tasks">
