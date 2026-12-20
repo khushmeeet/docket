@@ -4,6 +4,7 @@ import (
 	"errors"
 	"net/http"
 	"strconv"
+	"strings"
 
 	"github.com/khushmeeet/docket/internal/store"
 )
@@ -50,7 +51,14 @@ func (s *Server) projectAction(w http.ResponseWriter, r *http.Request) {
 			s.serverError(w, r, err)
 			return
 		}
-		redirect(w, r, "/p/"+updated.Key)
+		// Back to the view that the dialog opened on, list or board, with the key as it is now.
+		to, old := back(r), "/p/"+project.Key
+		if rest, ok := strings.CutPrefix(to, old); ok && (rest == "" || rest[0] == '/' || rest[0] == '?') {
+			to = "/p/" + updated.Key + rest
+		} else {
+			to = "/p/" + updated.Key
+		}
+		redirect(w, r, to)
 	case "archive":
 		if err := s.store.ArchiveProject(ctx, project.ID); err != nil {
 			s.serverError(w, r, err)

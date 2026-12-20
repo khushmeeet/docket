@@ -41,6 +41,8 @@
       index: sel ? rows().indexOf(sel) : -1,
       path: location.pathname,
       scroll: window.scrollY,
+      // The board scrolls sideways on a narrow screen.
+      boardScroll: $('.board-scroll')?.scrollLeft ?? 0,
     };
     let res;
     try {
@@ -75,6 +77,8 @@
     }
     const samePage = location.pathname === prev.path;
     window.scrollTo(0, samePage ? prev.scroll : 0);
+    const board = $('.board-scroll');
+    if (board && samePage) board.scrollLeft = prev.boardScroll;
     // On a narrow screen the task panel sits below the list, so a newly opened task scrolls into view.
     const opened = panel();
     if (!samePage && opened && window.innerWidth < 960) opened.scrollIntoView({ block: 'start' });

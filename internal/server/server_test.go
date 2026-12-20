@@ -311,6 +311,12 @@ func TestBoard(t *testing.T) {
 		t.Errorf("/p/XX/board: %d, want 404", code)
 	}
 
+	// Edit project goes back to the view that the dialog opened on.
+	code, loc = post(t, ts, "/p/NL/edit", url.Values{"name": {"Nightlight app"}, "color": {"#E9B83A"}, "back": {"/p/NL/board?done=1&dialog=edit-project"}})
+	wantRedirect(t, code, loc, "/p/NL/board?done=1")
+	code, loc = post(t, ts, "/p/NL/edit", url.Values{"name": {"Nightlight"}, "color": {"#E9B83A"}, "back": {"/p/NLX/board"}})
+	wantRedirect(t, code, loc, "/p/NL")
+
 	// An archived project has no Add task link: its tasks cannot be added to.
 	post(t, ts, "/p/NL/archive", url.Values{})
 	_, body = get(t, ts, "/p/NL/board")
