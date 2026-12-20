@@ -130,13 +130,14 @@ func checkTitle(title string) (string, error) {
 	return title, nil
 }
 
-// CreateTask adds a task to the Inbox of a project. The task gets the next number of
-// the project in the same statement that increases it, so two tasks cannot get one number.
-func (s *Store) CreateTask(ctx context.Context, projectID int64, title string, typ Type) (Task, error) {
+// CreateTask adds a task to the Inbox of a project, with a flag if flagged. The task
+// gets the next number of the project in the same statement that increases it, so two
+// tasks cannot get one number.
+func (s *Store) CreateTask(ctx context.Context, projectID int64, title string, typ Type, flagged bool) (Task, error) {
 	var ref string
 	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
 		var err error
-		ref, err = insertTask(ctx, tx, projectID, title, typ)
+		ref, err = insertTask(ctx, tx, projectID, title, typ, flagged)
 		return err
 	})
 	if err != nil {
@@ -146,7 +147,7 @@ func (s *Store) CreateTask(ctx context.Context, projectID int64, title string, t
 }
 
 // insertTask adds a task to the Inbox of a project in tx, and gives its ID.
-func insertTask(ctx context.Context, tx pgx.Tx, projectID int64, title string, typ Type) (string, error) {
+func insertTask(ctx context.Context, tx pgx.Tx, projectID int64, title string, typ Type, flagged bool) (string, error) {
 	title, err := checkTitle(title)
 	if err != nil {
 		return "", err
@@ -167,8 +168,8 @@ func insertTask(ctx context.Context, tx pgx.Tx, projectID int64, title string, t
 	if err != nil {
 		return "", err
 	}
-	_, err = tx.Exec(ctx, `INSERT INTO tasks (project_id, seq, title, type) VALUES ($1, $2, $3, $4::task_type)`,
-		projectID, seq, title, string(typ))
+	_, err = tx.Exec(ctx, `INSERT INTO tasks (project_id, seq, title, type, flagged) VALUES ($1, $2, $3, $4::task_type, $5)`,
+		projectID, seq, title, string(typ), flagged)
 	return Task{ProjectKey: key, Seq: seq}.Ref(), err
 }
 

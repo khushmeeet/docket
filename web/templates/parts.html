@@ -2,7 +2,8 @@
 <nav class="sidebar" aria-label="Sidebar">
 <a href="/" class="sidebar-brand"><img src="/static/icon.svg" width="20" height="20" alt="">Docket</a>
 <div class="sidebar-actions">
-<a href="{{withDialog .URI "new-task"}}" class="btn btn-primary" data-open-dialog="new-task">{{plusIcon}}New task<kbd class="kbd">C</kbd></a>
+<a href="{{withDialog .URI "new-task"}}" class="btn btn-primary" data-open-palette>{{plusIcon}}New task<kbd class="kbd">C</kbd></a>
+<a href="/search" class="btn{{if eq .Nav "search"}} active{{end}}"{{if eq .Nav "search"}} aria-current="page"{{end}}>{{searchIcon}}Search<kbd class="kbd">/</kbd></a>
 </div>
 <div class="side-group">
 <h2>Views</h2>
@@ -173,4 +174,38 @@
 {{range $i, $ty := types}}<button type="submit" name="type" value="{{$ty}}" class="opt{{if eq $ty $t.Type}} is-active{{end}}" role="menuitemradio" aria-checked="{{eq $ty $t.Type}}"><span class="grow">{{$ty.Label}}</span><span class="type-swatch type-{{$ty}}" aria-hidden="true"></span><kbd class="kbd">{{inc $i}}</kbd></button>{{end}}
 </form>
 </details>
+{{end}}
+
+{{/* The command palette. ⌘K, c and the New task button open it. The text box runs
+     commands and adds tasks. docket.js builds the list from the options in the template:
+     the Create option for a quick-add line, the commands, and Go to for views and
+     projects. The tasks for Go to come from /goto. */}}
+{{define "palette"}}
+<dialog id="palette" class="palette" aria-label="Commands and new task" data-palette data-default-key="{{.NewTaskKey}}" data-keys="{{range $i, $p := .Projects}}{{if $i}} {{end}}{{$p.Key}}{{end}}">
+<div class="palette-input">
+<label for="palette-input" class="visually-hidden">Command or new task</label>
+<input id="palette-input" type="text" autocomplete="off" spellcheck="false" role="combobox" aria-expanded="true" aria-controls="palette-list" aria-autocomplete="list" placeholder="{{if .Projects}}A command, or a new task: {{(index .Projects 0).Key | lower}} fix the login #bug{{else}}A command{{end}}" data-palette-input>
+<kbd class="kbd">esc</kbd>
+</div>
+<p class="palette-hint" data-palette-hint>{{if .Projects}}Start with a project key, or press <kbd class="kbd">tab</kbd> to pick one. <code>#bug</code> or <code>#enhancement</code> sets the type, <code>!now</code> flags it.{{else}}Make a project first. Each task is in one project.{{end}}</p>
+<div id="palette-list" class="palette-list" role="listbox" aria-label="Results" data-palette-list></div>
+<div class="palette-foot">
+<span><kbd class="kbd">↑</kbd> <kbd class="kbd">↓</kbd> choose</span>
+<span><kbd class="kbd">↵</kbd> run</span>
+{{if .Projects}}<span><kbd class="kbd">tab</kbd> pick project</span>{{end}}
+</div>
+<template data-palette-items>
+<div class="opt" role="option" data-group="create" data-id="cmd:new-project" data-command="new-project" data-match="new project create">{{plusIcon}}<span class="grow">New project</span></div>
+{{with .EditProject}}<div class="opt" role="option" data-group="create" data-id="cmd:archive-project" data-command="archive-project" data-action="/p/{{.Key}}/archive" data-match="archive project">{{archiveIcon}}<span class="grow">Archive project: {{.Name}}</span></div>{{end}}
+<div class="opt" role="option" data-group="goto" data-id="view:now" data-href="/" data-match="view now">{{viewIcon}}<span class="grow">View: Now</span></div>
+<div class="opt" role="option" data-group="goto" data-id="view:inbox" data-href="/inbox" data-match="view inbox">{{viewIcon}}<span class="grow">View: Inbox</span></div>
+<div class="opt" role="option" data-group="goto" data-id="view:archive" data-href="/archive" data-match="view archive">{{viewIcon}}<span class="grow">View: Archive</span></div>
+<div class="opt" role="option" data-group="goto" data-id="view:search" data-href="/search" data-match="view search find">{{searchIcon}}<span class="grow">View: Search</span></div>
+{{range .AllProjects}}<div class="opt" role="option" data-group="goto" data-id="project:{{.Key}}" data-href="/p/{{.Key}}" data-key="{{.Key}}" data-name="{{.Name}}"{{if .Archived}} data-archived{{end}} data-match="project {{.Name}} {{.Key}}"><span class="dot" style="background: {{.Color}}; margin: 0 4px 0 3px" aria-hidden="true"></span><span class="grow">Project: {{.Name}}</span>{{if .Archived}}<span class="label">Archived</span>{{end}}</div>
+{{end}}
+<span data-icon="plus">{{plusIcon}}</span>
+<span data-icon="flag">{{flagIcon}}</span>
+<span data-icon="search">{{searchIcon}}</span>
+</template>
+</dialog>
 {{end}}

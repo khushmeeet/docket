@@ -817,7 +817,41 @@ dialog::backdrop {
   flex: 1;
 }
 .opt .task-id {
-  width: 40px;
+  min-width: 40px;
+}
+
+/* In the app the palette is a <dialog> opened with showModal(), near the top of the window. */
+dialog.palette {
+  inset-block-start: 12vh;
+  width: min(560px, calc(100% - 32px));
+  max-height: 76vh;
+  margin: 0 auto;
+  overflow: auto;
+  color: var(--bv-color-text);
+}
+.palette-list:empty {
+  display: none;
+}
+.palette-list .opt {
+  cursor: default;
+}
+.palette-list .opt .grow {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.palette-list .opt .meta {
+  flex: none;
+}
+.palette-list .opt.is-disabled {
+  color: var(--bv-color-muted);
+}
+.palette-hint.is-error {
+  color: var(--bv-alert-error-text, #a12a1c);
+}
+.palette template {
+  display: none;
 }
 .palette-foot {
   display: flex;
@@ -1024,6 +1058,10 @@ dialog::backdrop {
   background-color: var(--bv-color-text);
   border-radius: var(--bv-radius);
   box-shadow: 0 8px 20px rgba(var(--bv-shadow-rgb), 0.2);
+}
+.toast a {
+  color: inherit;
+  text-decoration: underline;
 }
 
 /* Notes. The server renders the Markdown; each paragraph and list item is a .note-line.

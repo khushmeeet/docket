@@ -27,12 +27,14 @@ import (
 
 // Server serves the Docket pages.
 type Server struct {
-	store  *store.Store
-	log    *slog.Logger
-	pages  map[string]*template.Template
-	static map[string]staticFile
-	hosts  map[string]bool // the Host names that requests may use
-	key    []byte          // signs the error messages that a redirect carries to a reopened dialog
+	store *store.Store
+	log   *slog.Logger
+	pages map[string]*template.Template
+	// fragments are parts of a page that docket.js asks for alone: the tasks for Go to.
+	fragments *template.Template
+	static    map[string]staticFile
+	hosts     map[string]bool // the Host names that requests may use
+	key       []byte          // signs the error messages that a redirect carries to a reopened dialog
 }
 
 type staticFile struct {
@@ -41,7 +43,7 @@ type staticFile struct {
 	ctype string
 }
 
-var pageNames = []string{"now", "inbox", "archive", "project", "board", "notes", "notfound"}
+var pageNames = []string{"now", "inbox", "archive", "project", "board", "notes", "search", "notfound"}
 
 // New parses the templates and reads the static files from the embedded web.FS.
 func New(st *store.Store, log *slog.Logger) (*Server, error) {
@@ -59,6 +61,9 @@ func New(st *store.Store, log *slog.Logger) (*Server, error) {
 			return nil, err
 		}
 		s.pages[name] = t
+	}
+	if s.fragments, err = template.New("").Funcs(funcs).ParseFS(web.FS, "templates/goto.html"); err != nil {
+		return nil, err
 	}
 	err = fs.WalkDir(web.FS, "static", func(p string, d fs.DirEntry, err error) error {
 		if err != nil || d.IsDir() {
@@ -107,6 +112,8 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /{$}", s.nowPage)
 	mux.HandleFunc("GET /inbox", s.inboxPage)
 	mux.HandleFunc("GET /archive", s.archivePage)
+	mux.HandleFunc("GET /search", s.searchPage)
+	mux.HandleFunc("GET /goto", s.gotoTasks)
 	mux.HandleFunc("GET /p/{key}", s.projectPage)
 	mux.HandleFunc("GET /p/{key}/{seq}", s.projectPage)
 	mux.HandleFunc("GET /p/{key}/board", s.boardPage)
@@ -193,11 +200,13 @@ func (s *Server) serveStatic(w http.ResponseWriter, r *http.Request) {
 type page struct {
 	Title string
 	URI   string // the current path and query, which forms send back as "back"
-	Nav   string // now, inbox, archive, or a project key
+	Nav   string // now, inbox, archive, search, or a project key
+	Made  string // the ID of a task that the user just made, for the note at the foot of the page
 
-	Projects   []store.Project // the sidebar
-	InboxCount int
-	NowCount   int
+	Projects    []store.Project // the sidebar
+	AllProjects []store.Project // also the archived ones, for Go to in the command palette
+	InboxCount  int
+	NowCount    int
 
 	// Dialogs
 	Dialog       string // the dialog that is open when the page loads
@@ -229,11 +238,14 @@ func (s *Server) newPage(r *http.Request, title, nav string) (*page, error) {
 		Title: title, URI: r.URL.RequestURI(), Nav: nav,
 		InboxCount: inbox, NowCount: now,
 		Dialog: q.Get("dialog"), Form: q,
-		Colors: store.Colors,
+		Colors: store.Colors, AllProjects: all,
 	}
 	// Only a message that this server put in the URL shows, so a link cannot put its own words in a dialog.
 	if e, f := q.Get("err"), q.Get("field"); e != "" && hmac.Equal([]byte(q.Get("sig")), []byte(s.sign(e, f))) {
 		p.Err, p.ErrField = e, f
+	}
+	if m := q.Get("made"); m != "" && hmac.Equal([]byte(q.Get("sig")), []byte(s.sign(m, "made"))) {
+		p.Made = m
 	}
 	used := map[string]bool{}
 	var keys []string
@@ -343,7 +355,8 @@ func (s *Server) reopenDialog(w http.ResponseWriter, r *http.Request, dialog str
 	redirect(w, r, u.RequestURI())
 }
 
-// sign gives the signature of a dialog's error message and field. The key changes each
+// sign gives the signature of a dialog's error message and field, or of a new task's
+// ID with the field "made". The key changes each
 // time the server starts, so a message in an old URL no longer shows: the dialog still opens.
 func (s *Server) sign(msg, field string) string {
 	m := hmac.New(sha256.New, s.key)

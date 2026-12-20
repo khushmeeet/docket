@@ -1,0 +1,39 @@
+{{define "main"}}{{$d := .Data}}
+<main class="main">
+<form method="get" action="/search" class="search-field" role="search" data-search-form>
+{{searchIcon}}
+<label for="q" class="visually-hidden">Search tasks</label>
+<input id="q" name="q" type="search" autocomplete="off" spellcheck="false" value="{{$d.Q}}" placeholder="Search titles and descriptions" data-search-input>
+{{if $d.Status}}<input type="hidden" name="status" value="{{$d.Status}}">{{end}}
+{{if $d.Archived}}<input type="hidden" name="archived" value="1">{{end}}
+<kbd class="kbd">esc</kbd>
+</form>
+{{/* docket.js replaces this part while the user types. */}}
+<div class="search-results" data-search-results>
+<div class="toolbar search-tools">
+<nav class="btn-group" aria-label="Status">
+<a href="{{searchURL $d.Q "" $d.Archived}}" class="btn btn-small{{if eq $d.Status ""}} active{{end}}"{{if eq $d.Status ""}} aria-current="page"{{end}}>All</a><a href="{{searchURL $d.Q "open" $d.Archived}}" class="btn btn-small{{if eq $d.Status "open"}} active{{end}}"{{if eq $d.Status "open"}} aria-current="page"{{end}}>Open</a><a href="{{searchURL $d.Q "done" $d.Archived}}" class="btn btn-small{{if eq $d.Status "done"}} active{{end}}"{{if eq $d.Status "done"}} aria-current="page"{{end}}>Done</a>
+</nav>
+<span class="spacer"></span>
+{{if $d.Q}}<span class="meta" role="status">{{plural $d.Total "task" "tasks"}}</span>{{end}}
+</div>
+{{range $d.Groups}}
+<section class="tasks" aria-label="{{.Label}}">
+<h2 class="leader">{{.Label}} <small>{{len .Rows}}</small></h2>
+{{range .Rows}}<a href="/p/{{.ProjectKey}}/{{.Seq}}" class="task-row{{if or .Archived .ProjectArchived}} is-archived{{end}}{{if eq .Status "done"}} is-done{{end}}" data-row data-task="{{.Ref}}" data-flagged="{{.Flagged}}" data-status="{{.Status}}" data-type="{{.Type}}">{{statusIcon .Status}}<span class="task-id">{{.Ref}}</span><span class="stack"><span class="title">{{.Marked}}</span>{{if .Snippet}}<span class="snippet">{{.Snippet}}</span>{{end}}</span>{{if .Flagged}}{{flagIcon}}{{end}}{{if or .Archived .ProjectArchived}}<span class="label">Archived</span>{{end}}<span class="label {{.Type.LabelClass}}">{{.Type.Label}}</span></a>
+{{end}}
+</section>
+{{end}}
+{{if gt $d.Total $d.Shown}}<p class="more">The best {{$d.Shown}} show. Add a word to find fewer.</p>{{end}}
+{{if $d.MoreArch}}<p class="more">{{$d.MoreArch}} more in the archive · <a href="{{searchURL $d.Q $d.Status true}}">Show</a></p>{{end}}
+{{if and $d.Archived $d.InArch}}<p class="more">{{$d.InArch}} from the archive · <a href="{{searchURL $d.Q $d.Status false}}">Hide</a></p>{{end}}
+{{if and $d.Q (not $d.Total) (not $d.MoreArch)}}<p class="more">No task matches. Search looks at titles and descriptions.</p>{{end}}
+{{if not $d.Q}}<p class="more">Type to find tasks by the words in their titles and descriptions. A task ID, such as {{with $.Projects}}<code>{{(index . 0).Key}}-1</code>{{else}}<code>NL-14</code>{{end}}, finds that task.</p>{{end}}
+</div>
+<div class="hints">
+<span><kbd class="kbd">↑</kbd> <kbd class="kbd">↓</kbd> move</span>
+<span><kbd class="kbd">↵</kbd> open</span>
+<span><kbd class="kbd">esc</kbd> back</span>
+</div>
+</main>
+{{end}}

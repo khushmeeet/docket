@@ -3,12 +3,12 @@
 A personal task manager: the work of all your projects in one place. One Go binary
 and PostgreSQL. The product spec is in `Docket product spec.md`.
 
-This is step 3 of the release plan. Step 1 (Core) gave projects, tasks, statuses, types,
+This is step 4 of the release plan, the last one of version 1. Step 1 (Core) gave projects, tasks, statuses, types,
 the sidebar, Now, Inbox, the project list, the task panel, the archive, new and edit
 project, and the keyboard shortcuts. Step 2 gave the board: four columns by status at
 `/p/KEY/board`, cards that drag to a different column, and the `h` and `l` keys. Step 3
 adds the Notes page at `/p/KEY/notes`: one Markdown page for each project, where
-`⌘Enter` makes a task from a line. Search and the command palette come in step 4.
+`⌘Enter` makes a task from a line. Step 4 adds the Search screen and the command palette.
 
 ## Notes
 
@@ -22,6 +22,38 @@ adds the Notes page at `/p/KEY/notes`: one Markdown page for each project, where
 - A change carries the version of the notes that the page showed. If the notes changed
   since, in another tab for example, Docket refuses it rather than overwrite them.
 - A new project opens on its Notes page.
+
+## Search
+
+- `/` or the Search button opens `/search`. Results show while you type: each word
+  matches the start of a word in a title or description, as typed (`in` finds
+  `invite`). PostgreSQL full-text search also matches other forms of a word: `guests`
+  finds `guest`. A task ID such as `NL-14` finds that task, also when it is archived.
+- Results are in groups by project, in sidebar order, open tasks first. A title match is
+  marked; a match only in the description shows those words below the title.
+- All / Open / Done filter by status. Archived tasks, and the tasks of archived projects,
+  are counted below the results; Show adds them with the Archived label.
+- `↑` `↓` move, `Enter` opens the task in its project list, `Esc` goes back to the
+  screen you came from.
+
+## Command palette
+
+`⌘K` (or `Ctrl K`), `c`, or the New task button opens it. One text box:
+
+- **Quick add.** `hr fix log tailing #bug !now` makes a task in the project with key HR
+  (capitals do not matter), type Bug fix, flagged, in Inbox. `#feature`, `#enhancement`,
+  `#bug` / `#bugfix` and `!now` can be anywhere in the line. With no key, the task goes
+  into the open project, or else the first project. `Tab` puts the next project key at the
+  start of the line (`Shift Tab` the one before). The page notes the new task's ID.
+- **Go to** finds views, projects (also archived ones) and tasks; there is also a search
+  for the words. **Commands**: New project, and on a project screen Archive project.
+- `↑` `↓` choose, `Enter` runs, `Esc` closes. `Enter` goes to the task when the line is a
+  task ID, also before the list shows the task (with no such task, it searches); it
+  makes the task when the line has a key, a tag or `!now`; otherwise it runs
+  the first view, project or command whose name matches, or else makes the task. A
+  command runs only by its own name: `nl` goes to Nightlight, never archives it.
+
+The New task dialog from step 1 is still there for use without JavaScript.
 
 ## Run
 
@@ -71,12 +103,14 @@ The templates, CSS, JavaScript and icon are embedded, so the binary is the only 
 | `s` / `t` | Status / type menu for the selected task; pick with the number keys |
 | `f` | Set or remove the flag |
 | `e` | Edit the open task, or the notes. In a task's edit mode, `Enter` adds a step, `Backspace` in an empty step removes it, `Esc` saves |
-| `c` | New task |
+| `c` | New task: opens the command palette |
+| `⌘K` | Command palette |
+| `/` | Search |
 | `h` / `l` | Move the selected card one column to the left / right (Board) |
 | `⌘Enter` | Make a task from the selected line, or in edit mode the line with the cursor (Notes) |
 | `v` | Next project view: list, board, notes |
 | `r` | Restore the selected item (Archive) |
-| `Esc` | Close the task panel, or a dialog |
+| `Esc` | Close the task panel, a dialog or the palette; on Search, go back |
 | `⌘Enter` | Submit a dialog, or save the open task in edit mode |
 
 ## Layout
@@ -84,7 +118,8 @@ The templates, CSS, JavaScript and icon are embedded, so the binary is the only 
 ```
 cmd/docket/          main: flags, migrations, HTTP server
 internal/notes/      Notes Markdown: the lines that can become tasks, and the rewrite of a line
-internal/store/      PostgreSQL: schema (migrations/), projects, tasks, notes, export
+internal/quick/      The quick-add line of the command palette
+internal/store/      PostgreSQL: schema (migrations/), projects, tasks, notes, search, export
 internal/server/     routes, page handlers, form actions, template helpers
 web/templates/       html/template pages; layout.html and parts.html are shared
 web/static/          bevel-0.7.0.css, docket.css, docket.js, icon.svg
@@ -93,7 +128,8 @@ docket-reference/    static reference screens from the design canvas
 
 Every change is a plain form post that redirects back, so Docket works without
 JavaScript. `docket.js` sends the same forms with `fetch`, swaps in the new page,
-and adds the keyboard shortcuts, the drag on the board, and line selection on the notes.
+and adds the keyboard shortcuts, the drag on the board, line selection on the notes,
+search as you type, and the command palette.
 
 ## Tests
 
