@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Inbox · Docket</title>
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="bevel-0.7.0.css">
+<link rel="stylesheet" href="docket.css">
+<script src="docket.js" defer></script>
+</head>
+<body>
+<div class="app">
+<nav class="sidebar" aria-label="Sidebar">
+<a href="now.html" class="sidebar-brand"><img src="icon.svg" width="20" height="20" alt="">Docket</a>
+<div class="sidebar-actions">
+<button type="button" class="btn btn-primary"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg>New task<kbd class="kbd">C</kbd></button>
+<a href="search.html" class="btn"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"></circle><path d="M16 16l4.5 4.5"></path></svg>Search<kbd class="kbd">/</kbd></a>
+</div>
+<div class="side-group">
+<h2>Views</h2>
+<a href="inbox.html" class="side-link" aria-current="page">Inbox<span class="count">6</span></a>
+<a href="now.html" class="side-link">Now<span class="count">5</span></a>
+<a href="archive.html" class="side-link">Archive</a>
+</div>
+<div class="side-group">
+<div class="side-head"><h2>Projects</h2><a href="new-project.html" class="btn btn-icon" aria-label="New project" title="New project"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg></a></div>
+<a href="project.html" class="side-link"><span class="dot" style="background: #E9B83A" aria-hidden="true"></span>Nightlight<span class="count">7</span></a>
+<a href="project.html" class="side-link"><span class="dot" style="background: #F0896A" aria-hidden="true"></span>hearth<span class="count">4</span></a>
+<a href="project.html" class="side-link"><span class="dot" style="background: #5F9FF0" aria-hidden="true"></span>bevel.css<span class="count">3</span></a>
+<a href="project.html" class="side-link"><span class="dot" style="background: #A98BE0" aria-hidden="true"></span>dyk<span class="count">2</span></a>
+<a href="project.html" class="side-link"><span class="dot" style="background: #6CC08B" aria-hidden="true"></span>leechess<span class="count">1</span></a>
+</div>
+</nav>
+<main class="main">
+<div class="page-title">
+<h1>Inbox <small>New tasks to sort, from all projects</small></h1>
+</div>
+<section class="tasks" aria-label="Nightlight">
+<h2 class="leader">Nightlight <small>3</small></h2>
+<a href="project.html" class="task-row is-selected"><svg class="status" width="14" height="14" viewBox="0 0 14 14" role="img" aria-label="Inbox"><circle cx="7" cy="7" r="5.5" fill="none" stroke="#5F9FF0" stroke-width="1.6" stroke-dasharray="2 2"></circle></svg><span class="task-id">NL-17</span><span class="title">Find a source for mahjong tile art</span><span class="label label-info">Feature</span></a>
+<a href="project.html" class="task-row"><svg class="status" width="14" height="14" viewBox="0 0 14 14" role="img" aria-label="Inbox"><circle cx="7" cy="7" r="5.5" fill="none" stroke="#5F9FF0" stroke-width="1.6" stroke-dasharray="2 2"></circle></svg><span class="task-id">NL-6</span><span class="title">Mobile app, same backend</span><span class="label label-info">Feature</span></a>
+<a href="project.html" class="task-row"><svg class="status" width="14" height="14" viewBox="0 0 14 14" role="img" aria-label="Inbox"><circle cx="7" cy="7" r="5.5" fill="none" stroke="#5F9FF0" stroke-width="1.6" stroke-dasharray="2 2"></circle></svg><span class="task-id">NL-4</span><span class="title">Notifications</span><span class="label label-success">Enhancement</span></a>
+</section>
+<section class="tasks" aria-label="hearth">
+<h2 class="leader">hearth <small>1</small></h2>
+<a href="project.html" class="task-row"><svg class="status" width="14" height="14" viewBox="0 0 14 14" role="img" aria-label="Inbox"><circle cx="7" cy="7" r="5.5" fill="none" stroke="#5F9FF0" stroke-width="1.6" stroke-dasharray="2 2"></circle></svg><span class="task-id">HR-11</span><span class="title">Guest access for family apps</span><span class="label label-info">Feature</span></a>
+</section>
+<section class="tasks" aria-label="bevel.css">
+<h2 class="leader">bevel.css <small>1</small></h2>
+<a href="project.html" class="task-row"><svg class="status" width="14" height="14" viewBox="0 0 14 14" role="img" aria-label="Inbox"><circle cx="7" cy="7" r="5.5" fill="none" stroke="#5F9FF0" stroke-width="1.6" stroke-dasharray="2 2"></circle></svg><span class="task-id">BV-9</span><span class="title">Focus ring on dark backgrounds</span><span class="label label-success">Enhancement</span></a>
+</section>
+<section class="tasks" aria-label="leechess">
+<h2 class="leader">leechess <small>1</small></h2>
+<a href="project.html" class="task-row"><svg class="status" width="14" height="14" viewBox="0 0 14 14" role="img" aria-label="Inbox"><circle cx="7" cy="7" r="5.5" fill="none" stroke="#5F9FF0" stroke-width="1.6" stroke-dasharray="2 2"></circle></svg><span class="task-id">LC-4</span><span class="title">Review missed puzzles the next day</span><span class="label label-info">Feature</span></a>
+</section>
+<div class="hints">
+<span><kbd class="kbd">j</kbd> <kbd class="kbd">k</kbd> move</span>
+<span><kbd class="kbd">s</kbd> status</span>
+<span><kbd class="kbd">t</kbd> type</span>
+<span><kbd class="kbd">f</kbd> flag</span>
+<span><kbd class="kbd">↵</kbd> open</span>
+</div>
+</main>
+</div>
+</body>
+</html>

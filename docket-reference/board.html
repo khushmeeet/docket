@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nightlight board · Docket</title>
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="bevel-0.7.0.css">
+<link rel="stylesheet" href="docket.css">
+<script src="docket.js" defer></script>
+</head>
+<body>
+<div class="app">
+<nav class="sidebar" aria-label="Sidebar">
+<a href="now.html" class="sidebar-brand"><img src="icon.svg" width="20" height="20" alt="">Docket</a>
+<div class="sidebar-actions">
+<button type="button" class="btn btn-primary"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg>New task<kbd class="kbd">C</kbd></button>
+<a href="search.html" class="btn"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"></circle><path d="M16 16l4.5 4.5"></path></svg>Search<kbd class="kbd">/</kbd></a>
+</div>
+<div class="side-group">
+<h2>Views</h2>
+<a href="inbox.html" class="side-link">Inbox<span class="count">6</span></a>
+<a href="now.html" class="side-link">Now<span class="count">5</span></a>
+<a href="archive.html" class="side-link">Archive</a>
+</div>
+<div class="side-group">
+<div class="side-head"><h2>Projects</h2><a href="new-project.html" class="btn btn-icon" aria-label="New project" title="New project"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg></a></div>
+<a href="board.html" class="side-link" aria-current="page"><span class="dot" style="background: #E9B83A" aria-hidden="true"></span>Nightlight<span class="count">7</span></a>
+<a href="project.html" class="side-link"><span class="dot" style="background: #F0896A" aria-hidden="true"></span>hearth<span class="count">4</span></a>
+<a href="project.html" class="side-link"><span class="dot" style="background: #5F9FF0" aria-hidden="true"></span>bevel.css<span class="count">3</span></a>
+<a href="project.html" class="side-link"><span class="dot" style="background: #A98BE0" aria-hidden="true"></span>dyk<span class="count">2</span></a>
+<a href="project.html" class="side-link"><span class="dot" style="background: #6CC08B" aria-hidden="true"></span>leechess<span class="count">1</span></a>
+</div>
+</nav>
+<main class="main">
+<div class="page-title">
+<h1>Nightlight</h1>
+<span class="label">NL</span>
+<a href="edit-project.html" class="btn btn-small btn-square" aria-label="Edit project" title="Edit project"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"></path><path d="M13.5 6.5l4 4"></path></svg></a>
+<span class="meta" data-summary>7 open · 12 done</span>
+<div class="progress" aria-hidden="true"><div class="bar" data-progress-bar style="width: 63%"></div></div>
+<span class="spacer"></span>
+<div class="btn-group" role="group" aria-label="View"><a href="project.html" class="btn btn-small">List</a><a href="board.html" class="btn btn-small active" aria-current="page">Board</a><a href="notes.html" class="btn btn-small">Notes</a></div>
+</div>
+<div class="board-scroll">
+<div class="board">
+<section class="col" data-status="inbox" data-earlier="0" aria-label="Inbox">
+<div class="col-head"><span class="dot" style="width: 8px; height: 8px; background: #5F9FF0" aria-hidden="true"></span><h2 class="leader">Inbox <small>3</small></h2></div>
+<div class="col-cards">
+<a href="project.html" class="card" draggable="true" data-id="NL-17"><span class="task-id">NL-17</span><span class="card-title">Find a source for mahjong tile art</span><span class="card-meta"><span class="label label-info">Feature</span></span></a>
+<a href="project.html" class="card" draggable="true" data-id="NL-6"><span class="task-id">NL-6</span><span class="card-title">Mobile app, same backend</span><span class="card-meta"><span class="label label-info">Feature</span></span></a>
+<a href="project.html" class="card" draggable="true" data-id="NL-4"><span class="task-id">NL-4</span><span class="card-title">Notifications</span><span class="card-meta"><span class="label label-success">Enhancement</span></span></a>
+</div>
+<a href="board.html" class="add">+ Add task</a>
+</section>
+<section class="col" data-status="todo" data-earlier="0" aria-label="To do">
+<div class="col-head"><span class="dot" style="width: 8px; height: 8px; background: #A89F90" aria-hidden="true"></span><h2 class="leader">To do <small>3</small></h2></div>
+<div class="col-cards">
+<a href="project.html" class="card" draggable="true" data-id="NL-9"><span class="task-id">NL-9</span><span class="card-title">Lamp logo sketches</span><span class="card-meta"><span class="label label-info">Feature</span><svg width="12" height="12" viewBox="0 0 14 14" role="img" aria-label="Flagged"><path d="M3.5 12.5V2h7l-1.6 2.8 1.6 2.7h-7" fill="#FCD9CC" stroke="#CF6646" stroke-width="1.4" stroke-linejoin="round"></path></svg></span></a>
+<a href="project.html" class="card" draggable="true" data-id="NL-15"><span class="task-id">NL-15</span><span class="card-title">Uno: stacking draw-two cards</span><span class="card-meta"><span class="label label-important">Bug fix</span></span></a>
+<a href="project.html" class="card" draggable="true" data-id="NL-11"><span class="task-id">NL-11</span><span class="card-title">Invite friends by email</span><span class="card-meta"><span class="label label-info">Feature</span></span></a>
+</div>
+</section>
+<section class="col" data-status="doing" data-earlier="0" aria-label="Doing">
+<div class="col-head"><span class="dot" style="width: 8px; height: 8px; background: #D99A22" aria-hidden="true"></span><h2 class="leader">Doing <small>1</small></h2></div>
+<div class="col-cards">
+<a href="project.html" class="card" draggable="true" data-id="NL-14"><span class="task-id">NL-14</span><span class="card-title">Shareable no-signup game link</span><span class="card-meta"><span class="label label-info">Feature</span><span class="checks"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg>2/4</span></span></a>
+</div>
+</section>
+<section class="col" data-status="done" data-earlier="9" aria-label="Done">
+<div class="col-head"><span class="dot" style="width: 8px; height: 8px; background: #4FA864" aria-hidden="true"></span><h2 class="leader">Done <small>12</small></h2></div>
+<div class="col-cards">
+<a href="project.html" class="card is-done" draggable="true" data-id="NL-13"><span class="task-id">NL-13</span><span class="card-title">Email and password sign-in</span><span class="card-meta"><span class="label label-info">Feature</span></span></a>
+<a href="project.html" class="card is-done" draggable="true" data-id="NL-12"><span class="task-id">NL-12</span><span class="card-title">Drop guest games when they end</span><span class="card-meta"><span class="label label-important">Bug fix</span></span></a>
+<a href="project.html" class="card is-done" draggable="true" data-id="NL-10"><span class="task-id">NL-10</span><span class="card-title">Play counter for members</span><span class="card-meta"><span class="label label-info">Feature</span></span></a>
+</div>
+<a href="board.html" class="add quiet">+ 9 earlier</a>
+</section>
+</div>
+</div>
+<div class="hints">
+<span>Drag a card to change its status</span>
+<span><kbd class="kbd">h</kbd> <kbd class="kbd">l</kbd> move card left / right</span>
+<span><kbd class="kbd">v</kbd> next view</span>
+</div>
+</main>
+</div>
+</body>
+</html>

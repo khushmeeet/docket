@@ -1,0 +1,22 @@
+{{define "main"}}
+<main class="main">
+<div class="page-title">
+<h1>Inbox <small>New tasks to sort, from all projects</small></h1>
+</div>
+{{range .Data}}
+<section class="tasks" aria-label="{{.Label}}">
+<h2 class="leader">{{.Label}} <small>{{len .Tasks}}</small></h2>
+{{range .Tasks}}{{template "row" dict "T" . "Sel" "" "Project" false}}{{end}}
+</section>
+{{else}}
+<p class="more">The Inbox is empty. New tasks come here until you sort them.</p>
+{{end}}
+<div class="hints">
+<span><kbd class="kbd">j</kbd> <kbd class="kbd">k</kbd> move</span>
+<span><kbd class="kbd">s</kbd> status</span>
+<span><kbd class="kbd">t</kbd> type</span>
+<span><kbd class="kbd">f</kbd> flag</span>
+<span><kbd class="kbd">↵</kbd> open</span>
+</div>
+</main>
+{{end}}

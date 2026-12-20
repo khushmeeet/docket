@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Search · Docket</title>
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="bevel-0.7.0.css">
+<link rel="stylesheet" href="docket.css">
+<script src="docket.js" defer></script>
+</head>
+<body>
+<div class="app">
+<nav class="sidebar" aria-label="Sidebar">
+<a href="now.html" class="sidebar-brand"><img src="icon.svg" width="20" height="20" alt="">Docket</a>
+<div class="sidebar-actions">
+<button type="button" class="btn btn-primary"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg>New task<kbd class="kbd">C</kbd></button>
+<a href="search.html" class="btn active" aria-current="page"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"></circle><path d="M16 16l4.5 4.5"></path></svg>Search<kbd class="kbd">/</kbd></a>
+</div>
+<div class="side-group">
+<h2>Views</h2>
+<a href="inbox.html" class="side-link">Inbox<span class="count">6</span></a>
+<a href="now.html" class="side-link">Now<span class="count">5</span></a>
+<a href="archive.html" class="side-link">Archive</a>
+</div>
+<div class="side-group">
+<div class="side-head"><h2>Projects</h2><a href="new-project.html" class="btn btn-icon" aria-label="New project" title="New project"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg></a></div>
+<a href="project.html" class="side-link"><span class="dot" style="background: #E9B83A" aria-hidden="true"></span>Nightlight<span class="count">7</span></a>
+<a href="project.html" class="side-link"><span class="dot" style="background: #F0896A" aria-hidden="true"></span>hearth<span class="count">4</span></a>
+<a href="project.html" class="side-link"><span class="dot" style="background: #5F9FF0" aria-hidden="true"></span>bevel.css<span class="count">3</span></a>
+<a href="project.html" class="side-link"><span class="dot" style="background: #A98BE0" aria-hidden="true"></span>dyk<span class="count">2</span></a>
+<a href="project.html" class="side-link"><span class="dot" style="background: #6CC08B" aria-hidden="true"></span>leechess<span class="count">1</span></a>
+</div>
+</nav>
+<main class="main">
+<div class="search-field">
+<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"></circle><path d="M16 16l4.5 4.5"></path></svg>
+<label for="q" class="visually-hidden">Search tasks</label>
+<input id="q" type="search" autocomplete="off" value="guest" placeholder="Search titles and descriptions">
+<kbd class="kbd">esc</kbd>
+</div>
+<div class="toolbar search-tools">
+<div class="btn-group" role="group" aria-label="Status">
+<button type="button" class="btn btn-small" aria-pressed="true" data-status="all">All</button><button type="button" class="btn btn-small" aria-pressed="false" data-status="open">Open</button><button type="button" class="btn btn-small" aria-pressed="false" data-status="done">Done</button>
+</div>
+<span class="spacer"></span>
+<span class="meta" data-count>3 tasks</span>
+</div>
+<section class="tasks" data-results aria-label="Nightlight">
+<h2 class="leader">Nightlight <small>2</small></h2>
+<a href="project.html" class="task-row" data-title="Shareable no-signup game link" data-body="Guests join from a link, no account needed. Nothing about them is stored, and the session ends with the game." data-status="open"><svg class="status" width="14" height="14" viewBox="0 0 14 14" role="img" aria-label="Doing"><circle cx="7" cy="7" r="5.5" fill="none" stroke="#D99A22" stroke-width="1.6"></circle><path d="M7 1.5a5.5 5.5 0 0 1 0 11z" fill="#D99A22"></path></svg><span class="task-id">NL-14</span><span class="stack"><span class="title">Shareable no-signup game link</span><span class="snippet"><mark>Guest</mark>s join from a link, no account needed. Nothing about them is stored, and the session ends with the game.</span></span><span class="label label-info">Feature</span></a>
+<a href="project.html" class="task-row" data-title="Lamp logo sketches" data-body="A small desk lamp with warm yellow light." data-status="open" hidden><svg class="status" width="14" height="14" viewBox="0 0 14 14" role="img" aria-label="To do"><circle cx="7" cy="7" r="5.5" fill="none" stroke="#A89F90" stroke-width="1.6"></circle></svg><span class="task-id">NL-9</span><span class="stack"><span class="title">Lamp logo sketches</span></span><span class="label label-info">Feature</span></a>
+<a href="project.html" class="task-row" data-title="Uno: stacking draw-two cards" data-body="A second draw-two does not stack on the first." data-status="open" hidden><svg class="status" width="14" height="14" viewBox="0 0 14 14" role="img" aria-label="To do"><circle cx="7" cy="7" r="5.5" fill="none" stroke="#A89F90" stroke-width="1.6"></circle></svg><span class="task-id">NL-15</span><span class="stack"><span class="title">Uno: stacking draw-two cards</span></span><span class="label label-important">Bug fix</span></a>
+<a href="project.html" class="task-row" data-title="Invite friends by email" data-body="One email with the game link. No reminders." data-status="open" hidden><svg class="status" width="14" height="14" viewBox="0 0 14 14" role="img" aria-label="To do"><circle cx="7" cy="7" r="5.5" fill="none" stroke="#A89F90" stroke-width="1.6"></circle></svg><span class="task-id">NL-11</span><span class="stack"><span class="title">Invite friends by email</span></span><span class="label label-info">Feature</span></a>
+<a href="project.html" class="task-row is-archived" data-title="Guest chat in the lobby" data-body="Short messages between players before a game starts." data-status="open" data-archived hidden><svg class="status" width="14" height="14" viewBox="0 0 14 14" role="img" aria-label="To do"><circle cx="7" cy="7" r="5.5" fill="none" stroke="#A89F90" stroke-width="1.6"></circle></svg><span class="task-id">NL-2</span><span class="stack"><span class="title"><mark>Guest</mark> chat in the lobby</span></span><span class="label">Archived</span><span class="label label-info">Feature</span></a>
+<a href="project.html" class="task-row" data-title="Find a source for mahjong tile art" data-body="Free to use, with a warm look that suits the lamp." data-status="open" hidden><svg class="status" width="14" height="14" viewBox="0 0 14 14" role="img" aria-label="Inbox"><circle cx="7" cy="7" r="5.5" fill="none" stroke="#5F9FF0" stroke-width="1.6" stroke-dasharray="2 2"></circle></svg><span class="task-id">NL-17</span><span class="stack"><span class="title">Find a source for mahjong tile art</span></span><span class="label label-info">Feature</span></a>
+<a href="project.html" class="task-row" data-title="Mobile app, same backend" data-body="Only after the web version feels done." data-status="open" hidden><svg class="status" width="14" height="14" viewBox="0 0 14 14" role="img" aria-label="Inbox"><circle cx="7" cy="7" r="5.5" fill="none" stroke="#5F9FF0" stroke-width="1.6" stroke-dasharray="2 2"></circle></svg><span class="task-id">NL-6</span><span class="stack"><span class="title">Mobile app, same backend</span></span><span class="label label-info">Feature</span></a>
+<a href="project.html" class="task-row" data-title="Notifications" data-body="Tell a player when it is their turn." data-status="open" hidden><svg class="status" width="14" height="14" viewBox="0 0 14 14" role="img" aria-label="Inbox"><circle cx="7" cy="7" r="5.5" fill="none" stroke="#5F9FF0" stroke-width="1.6" stroke-dasharray="2 2"></circle></svg><span class="task-id">NL-4</span><span class="stack"><span class="title">Notifications</span></span><span class="label label-success">Enhancement</span></a>
+<a href="project.html" class="task-row" data-title="Email and password sign-in" data-body="For members who want a play counter." data-status="done" hidden><svg class="status" width="14" height="14" viewBox="0 0 14 14" role="img" aria-label="Done"><circle cx="7" cy="7" r="6" fill="#4FA864"></circle><path d="M4.3 7.2l1.8 1.8 3.6-3.8" fill="none" stroke="#FFFFFF" stroke-width="1.5" stroke-linecap="round"></path></svg><span class="task-id">NL-13</span><span class="stack"><span class="title">Email and password sign-in</span></span><span class="label label-info">Feature</span></a>
+<a href="project.html" class="task-row" data-title="Drop guest games when they end" data-body="Finished games stayed in the database." data-status="done"><svg class="status" width="14" height="14" viewBox="0 0 14 14" role="img" aria-label="Done"><circle cx="7" cy="7" r="6" fill="#4FA864"></circle><path d="M4.3 7.2l1.8 1.8 3.6-3.8" fill="none" stroke="#FFFFFF" stroke-width="1.5" stroke-linecap="round"></path></svg><span class="task-id">NL-12</span><span class="stack"><span class="title">Drop <mark>guest</mark> games when they end</span></span><span class="label label-important">Bug fix</span></a>
+<a href="project.html" class="task-row" data-title="Play counter for members" data-body="Count games played. Keep no game history." data-status="done" hidden><svg class="status" width="14" height="14" viewBox="0 0 14 14" role="img" aria-label="Done"><circle cx="7" cy="7" r="6" fill="#4FA864"></circle><path d="M4.3 7.2l1.8 1.8 3.6-3.8" fill="none" stroke="#FFFFFF" stroke-width="1.5" stroke-linecap="round"></path></svg><span class="task-id">NL-10</span><span class="stack"><span class="title">Play counter for members</span></span><span class="label label-info">Feature</span></a>
+</section>
+<section class="tasks" data-results aria-label="hearth">
+<h2 class="leader">hearth <small>1</small></h2>
+<a href="project.html" class="task-row" data-title="Log viewer: tail and filter" data-body="Follow the log of one app and filter by level." data-status="open" hidden><svg class="status" width="14" height="14" viewBox="0 0 14 14" role="img" aria-label="Doing"><circle cx="7" cy="7" r="5.5" fill="none" stroke="#D99A22" stroke-width="1.6"></circle><path d="M7 1.5a5.5 5.5 0 0 1 0 11z" fill="#D99A22"></path></svg><span class="task-id">HR-7</span><span class="stack"><span class="title">Log viewer: tail and filter</span></span><span class="label label-success">Enhancement</span></a>
+<a href="project.html" class="task-row" data-title="Guest access for family apps" data-body="Family members open an app without a hearth account." data-status="open"><svg class="status" width="14" height="14" viewBox="0 0 14 14" role="img" aria-label="Inbox"><circle cx="7" cy="7" r="5.5" fill="none" stroke="#5F9FF0" stroke-width="1.6" stroke-dasharray="2 2"></circle></svg><span class="task-id">HR-11</span><span class="stack"><span class="title"><mark>Guest</mark> access for family apps</span></span><span class="label label-info">Feature</span></a>
+</section>
+<section class="tasks" data-results hidden aria-label="bevel.css">
+<h2 class="leader">bevel.css <small>0</small></h2>
+<a href="project.html" class="task-row" data-title="Pressed state for buttons" data-body="The same sunk look as the current navbar link." data-status="open" hidden><svg class="status" width="14" height="14" viewBox="0 0 14 14" role="img" aria-label="Doing"><circle cx="7" cy="7" r="5.5" fill="none" stroke="#D99A22" stroke-width="1.6"></circle><path d="M7 1.5a5.5 5.5 0 0 1 0 11z" fill="#D99A22"></path></svg><span class="task-id">BV-5</span><span class="stack"><span class="title">Pressed state for buttons</span></span><span class="label label-success">Enhancement</span></a>
+</section>
+<section class="tasks" data-results hidden aria-label="dyk">
+<h2 class="leader">dyk <small>0</small></h2>
+<a href="project.html" class="task-row" data-title="Import the first batch of tidbits" data-body="Two hundred cards, each with its Wikipedia link." data-status="open" hidden><svg class="status" width="14" height="14" viewBox="0 0 14 14" role="img" aria-label="To do"><circle cx="7" cy="7" r="5.5" fill="none" stroke="#A89F90" stroke-width="1.6"></circle></svg><span class="task-id">DYK-3</span><span class="stack"><span class="title">Import the first batch of tidbits</span></span><span class="label label-info">Feature</span></a>
+</section>
+<p class="more" data-archive-more>1 more in the archive · <a href="search.html" data-show-archived>Show</a></p>
+<p class="more" data-none hidden>No task matches. Search looks at titles and descriptions.</p>
+<div class="hints">
+<span><kbd class="kbd">↑</kbd> <kbd class="kbd">↓</kbd> move</span>
+<span><kbd class="kbd">↵</kbd> open</span>
+<span><kbd class="kbd">esc</kbd> back</span>
+</div>
+</main>
+</div>
+</body>
+</html>

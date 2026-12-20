@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Command palette · Docket</title>
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="bevel-0.7.0.css">
+<link rel="stylesheet" href="docket.css">
+<script src="docket.js" defer></script>
+</head>
+<body>
+<div class="palette-page">
+<div class="palette" role="dialog" aria-label="Commands">
+<div class="palette-input">
+<label for="cmd" class="visually-hidden">Command or new task</label>
+<input id="cmd" type="text" value="hr fix log tailing #bug !now">
+<kbd class="kbd">esc</kbd>
+</div>
+<p class="palette-hint">Start with a project key. <code>#bug</code> sets the type, <code>!now</code> flags it.</p>
+<h2>Create</h2>
+<button type="button" class="opt is-active"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#1A5AE0" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg><span class="grow">New task in <strong>hearth</strong>: fix log tailing</span><span class="label label-important">Bug fix</span><svg width="13" height="13" viewBox="0 0 14 14" role="img" aria-label="Flagged"><path d="M3.5 12.5V2h7l-1.6 2.8 1.6 2.7h-7" fill="#FCD9CC" stroke="#CF6646" stroke-width="1.4" stroke-linejoin="round"></path></svg><kbd class="kbd">↵</kbd></button>
+<h2>Go to</h2>
+<button type="button" class="opt"><svg class="status" width="14" height="14" viewBox="0 0 14 14" role="img" aria-label="Doing"><circle cx="7" cy="7" r="5.5" fill="none" stroke="#D99A22" stroke-width="1.6"></circle><path d="M7 1.5a5.5 5.5 0 0 1 0 11z" fill="#D99A22"></path></svg><span class="task-id">HR-7</span><span class="grow">Log viewer: tail and filter</span></button>
+<button type="button" class="opt"><span class="dot" style="background: #F0896A; margin: 0 4px 0 3px" aria-hidden="true"></span><span class="grow">Project: hearth</span></button>
+<button type="button" class="opt"><svg width="14" height="14" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="10" cy="10" r="7"></circle><circle cx="10" cy="10" r="2.5"></circle></svg><span class="grow">View: Now</span></button>
+<div class="palette-foot">
+<span><kbd class="kbd">↑</kbd> <kbd class="kbd">↓</kbd> choose</span>
+<span><kbd class="kbd">↵</kbd> run</span>
+<span><kbd class="kbd">tab</kbd> pick project</span>
+</div>
+</div>
+</div>
+</body>
+</html>

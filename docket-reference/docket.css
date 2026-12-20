@@ -1,0 +1,865 @@
+/*
+ * docket.css
+ * Docket's own layout and parts, on top of bevel-0.7.0.css.
+ * Unlayered on purpose: it wins over bevel's @layer rules without !important.
+ * Colors come from bevel's --bv- tokens, so light and dark both work.
+ */
+
+:root {
+  --dk-amber: #D99A22;
+  --dk-flag: #CF6646;
+}
+
+/* Keys, as in the shortcut hints. bevel.css has no kbd style. */
+.kbd {
+  display: inline-block;
+  min-width: 16px;
+  padding: 0 4px;
+  font: 600 11px/16px var(--bv-font-mono);
+  color: var(--bv-color-text-soft);
+  text-align: center;
+  background-color: var(--bv-color-button);
+  background-image: linear-gradient(var(--bv-color-button-top), transparent);
+  border: 1px solid var(--bv-color-button-border);
+  border-block-end-color: var(--bv-color-border-strong);
+  border-radius: var(--bv-radius-sm);
+}
+.btn-primary .kbd {
+  color: var(--bv-color-on-accent);
+  background: rgba(255, 255, 255, 0.16);
+  border-color: rgba(255, 255, 255, 0.45);
+}
+
+/* The hidden attribute wins over Docket's own display rules. */
+[hidden] {
+  display: none !important;
+}
+
+/* A square small button with only an icon, such as Edit project. */
+.btn-square {
+  --bv-btn-padding: 0;
+  width: 30px;
+  justify-content: center;
+}
+
+/* A square icon button, for + by the Projects label. */
+.btn-icon {
+  --bv-btn-padding: 0;
+  width: 22px;
+  height: 22px;
+  justify-content: center;
+}
+
+/* A search match. bevel.css 0.7 has no mark style. */
+mark {
+  padding: 0 1px;
+  color: inherit;
+  background-color: var(--bv-label-warning-bg);
+  border-radius: 2px;
+  box-shadow: inset 0 -1px 0 var(--bv-alert-warning-border, transparent);
+}
+
+/* ---------- App window: sidebar on the left, content on the right ---------- */
+
+.app {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: stretch;
+  min-height: 100vh;
+}
+
+.sidebar {
+  flex: 1 1 220px;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  padding: 14px 10px 16px;
+  background-color: var(--bv-color-surface-alt);
+  border-inline-end: 1px solid var(--bv-color-border);
+}
+.sidebar-brand {
+  align-self: flex-start;
+  display: inline-flex;
+  gap: 8px;
+  align-items: center;
+  padding: 0 8px;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  color: var(--bv-color-brand);
+  text-decoration: none;
+  text-transform: uppercase;
+  letter-spacing: 0.14em;
+}
+.sidebar-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.sidebar-actions .btn {
+  justify-content: flex-start;
+  gap: 8px;
+}
+.sidebar-actions .btn:not(.btn-primary) {
+  font-weight: 500;
+  color: var(--bv-color-text-soft);
+}
+.sidebar-actions .btn .kbd {
+  margin-inline-start: auto;
+}
+.side-group {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.sidebar h2 {
+  margin: 0;
+  padding: 0 8px 4px;
+}
+.side-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-inline-end: 4px;
+}
+.side-head h2 {
+  padding-block-end: 0;
+}
+.side-head + .side-link {
+  margin-block-start: 3px;
+}
+
+/* The current view or project sinks in, as bevel's navbar marks the current page. */
+.side-link {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  min-height: 28px;
+  padding: 0 8px;
+  font-size: var(--bv-font-size);
+  color: var(--bv-color-text-soft);
+  text-decoration: none;
+  border-radius: var(--bv-radius);
+  transition: background-color var(--bv-duration) var(--bv-ease), color var(--bv-duration) var(--bv-ease);
+}
+@media (hover: hover) {
+  .side-link:hover {
+    color: var(--bv-color-text);
+    background-color: var(--bv-color-track);
+  }
+}
+.side-link[aria-current="page"] {
+  font-weight: 600;
+  color: var(--bv-color-navbar-link-active);
+  background-color: var(--bv-color-navbar-current);
+  box-shadow: var(--bv-shadow-navbar-current);
+}
+.count {
+  margin-inline-start: auto;
+  font-size: 0.75rem;
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+  color: var(--bv-color-muted);
+}
+.dot {
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+}
+
+.main {
+  flex: 999 1 560px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 22px 32px 18px;
+}
+
+/* ---------- Page title ---------- */
+
+.page-title {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 10px;
+  align-items: center;
+  margin-block-end: 14px;
+}
+.page-title h1 {
+  margin: 0;
+}
+.page-title .spacer {
+  flex: 1;
+}
+.page-title .progress {
+  width: 72px;
+  min-inline-size: 72px;
+  margin: 0;
+}
+.toolbar {
+  padding-block-end: 8px;
+  border-block-end: 1px solid var(--bv-color-border);
+}
+
+/* ---------- Task lists ---------- */
+
+/* bevel's dotted leader from a section label to its count, set by class as well,
+   so it holds where a template wraps the label text in an element. */
+h2.leader {
+  display: flex;
+  gap: 0.75rem;
+  align-items: baseline;
+}
+h2.leader::after {
+  flex: 1;
+  order: 1;
+  align-self: center;
+  min-inline-size: var(--bv-space-5);
+  content: "";
+  border-block-end: 1px dotted var(--bv-color-border-strong);
+}
+
+/* Group labels are bevel's section h2, with its dotted leader to the count. */
+.tasks h2 {
+  margin: 16px 8px 2px;
+}
+.tasks h2:first-child {
+  margin-block-start: 0;
+}
+.toolbar + .tasks h2:first-child,
+.tasks + .tasks h2:first-child {
+  margin-block-start: 16px;
+}
+
+.task-row {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  min-height: 36px;
+  padding: 0 8px;
+  color: var(--bv-color-text);
+  text-decoration: none;
+  border-block-end: 1px solid var(--bv-color-border-soft);
+}
+@media (hover: hover) {
+  .task-row:hover {
+    color: var(--bv-color-text);
+    background-color: var(--bv-color-stripe);
+  }
+}
+.task-row.is-selected,
+.task-row.is-selected:hover {
+  background-color: var(--bv-color-track);
+  box-shadow: inset 2px 0 0 var(--bv-color-primary);
+}
+.task-row .title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.task-row .label {
+  flex: none;
+  width: 84px;
+  text-align: center;
+}
+.task-id {
+  flex: none;
+  width: 46px;
+  font: 0.75rem var(--bv-font-mono);
+  color: var(--bv-color-muted);
+}
+.meta {
+  display: inline-flex;
+  gap: 5px;
+  align-items: center;
+  font-size: 0.75rem;
+  color: var(--bv-color-muted);
+  white-space: nowrap;
+}
+.status {
+  flex: none;
+}
+.note-line-muted,
+.inbox-note,
+.more {
+  padding: 0 8px;
+  font-size: 0.8125rem;
+  color: var(--bv-color-muted);
+}
+.inbox-note {
+  margin: 12px 0 0;
+}
+.inbox-note a {
+  color: inherit;
+}
+.more {
+  margin: 10px 0 0;
+}
+
+/* Keyboard hints at the foot of a screen. */
+.hints {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  align-items: center;
+  margin-block-start: auto;
+  padding-block-start: 20px;
+  font-size: 0.75rem;
+  color: var(--bv-color-muted);
+}
+.hints .spacer {
+  flex: 1;
+}
+
+/* Two-line rows: search results with the matching words, archive rows with a date. */
+.task-row .stack {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  padding-block: 7px;
+}
+.task-row .stack .title {
+  flex: none;
+}
+.snippet {
+  overflow: hidden;
+  font-size: 0.75rem;
+  line-height: 1.125rem;
+  color: var(--bv-color-muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.task-row.is-archived .title {
+  color: var(--bv-color-text-soft);
+}
+.when {
+  flex: none;
+  width: 52px;
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--bv-color-muted);
+  text-align: end;
+}
+a.title {
+  color: inherit;
+  text-decoration: none;
+}
+/* Restore shows on the row under the pointer, the selected row, and a row with focus inside. */
+.restore {
+  visibility: hidden;
+}
+.task-row:is(:hover, .is-selected, :focus-within) .restore {
+  visibility: visible;
+}
+@media (pointer: coarse) {
+  .restore {
+    visibility: visible;
+  }
+}
+.project-row .key {
+  flex: none;
+  width: 46px;
+}
+
+/* ---------- Search ---------- */
+
+.search-field {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  margin-block-end: 12px;
+}
+.search-field > svg {
+  flex: none;
+  color: var(--bv-color-muted);
+}
+.search-field input {
+  flex: 1;
+  max-width: none;
+  height: 2.375rem;
+  font-size: 1rem;
+}
+.search-tools {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+}
+.search-tools .spacer {
+  flex: 1;
+}
+
+/* ---------- New project dialog ---------- */
+
+/* In the app this is a <dialog> opened with showModal(); ::backdrop takes the scrim's style. */
+.scrim,
+dialog::backdrop {
+  background-color: rgba(var(--bv-shadow-rgb), 0.22);
+}
+.scrim {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+}
+.dialog {
+  position: absolute;
+  inset-block-start: 96px;
+  inset-inline-start: 50%;
+  z-index: 2;
+  width: min(440px, calc(100% - 32px));
+  translate: -50% 0;
+  padding: 18px 20px 0;
+  margin: 0;
+  color: var(--bv-color-text);
+  background-color: var(--bv-color-surface);
+  border: 1px solid var(--bv-color-field-border);
+  border-radius: var(--bv-radius-lg);
+  box-shadow: 0 16px 40px rgba(var(--bv-shadow-rgb), 0.18), 0 1px 2px rgba(var(--bv-shadow-rgb), 0.08);
+}
+.dialog-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-block-end: 16px;
+}
+.dialog-head h3 {
+  margin: 0;
+  font-size: 1rem;
+}
+.dialog .control-group {
+  margin-block-end: 16px;
+}
+.key-field {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+}
+.key-field input {
+  width: 5.5rem;
+  font-family: var(--bv-font-mono);
+  text-transform: uppercase;
+}
+.key-field .help-block {
+  margin: 0;
+}
+.swatches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.swatch {
+  display: block;
+  margin: 0;
+  cursor: pointer;
+}
+.swatch > span {
+  display: block;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.08);
+}
+.swatch > input:checked + span {
+  box-shadow: 0 0 0 2px var(--bv-color-surface), 0 0 0 4px var(--bv-color-text-soft);
+}
+.swatch > input:focus-visible + span {
+  outline: 2px solid var(--bv-color-primary);
+  outline-offset: 4px;
+}
+.dialog-foot {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin: 4px -20px 0;
+  padding: 12px 20px;
+  background-color: var(--bv-color-surface-alt);
+  border-block-start: 1px solid var(--bv-color-border);
+  border-radius: 0 0 var(--bv-radius-lg) var(--bv-radius-lg);
+}
+.dialog-foot .spacer {
+  flex: 1;
+}
+.dialog-foot .note {
+  flex: 1;
+  font-size: 0.75rem;
+  color: var(--bv-color-muted);
+}
+
+/* ---------- Project list with the task panel ---------- */
+
+.split {
+  flex: 999 1 560px;
+  min-width: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: stretch;
+}
+.list-pane {
+  flex: 999 1 400px;
+  min-width: 0;
+  padding: 22px 28px 24px;
+}
+.task-panel {
+  flex: 1 1 380px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 22px 24px 18px;
+  border-inline-start: 1px solid var(--bv-color-border);
+}
+.panel-top {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.panel-top .task-id {
+  flex: 1;
+  width: auto;
+}
+.panel-title {
+  margin: 0;
+  font-size: 1.125rem;
+  line-height: 1.5rem;
+  letter-spacing: -0.01em;
+}
+.panel-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.panel-desc {
+  margin: 0;
+  max-inline-size: none;
+  line-height: 1.5rem;
+  color: var(--bv-color-text-soft);
+}
+.checklist {
+  display: flex;
+  flex-direction: column;
+}
+.checklist .checkbox {
+  align-items: center;
+  width: 100%;
+  min-height: 32px;
+  margin: 0;
+  border-block-end: 1px solid var(--bv-color-border-soft);
+}
+.checklist .checkbox > input {
+  margin: 0 4px 0 2px;
+}
+.checklist .checkbox:has(input:checked) {
+  color: var(--bv-color-muted);
+  text-decoration: line-through;
+}
+.panel-foot {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin-block-start: auto;
+  padding-block-start: 12px;
+  font-size: 0.75rem;
+  color: var(--bv-color-muted);
+  border-block-start: 1px solid var(--bv-color-border-soft);
+}
+.panel-foot > span {
+  flex: 1;
+}
+
+/* ---------- Board ---------- */
+
+.board-scroll {
+  flex: 1 1 auto;
+  display: flex;
+  overflow-x: auto;
+  padding-block-end: 4px;
+}
+.board {
+  flex: 1 1 auto;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(190px, 1fr));
+  gap: 12px;
+}
+.col {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-height: 300px;
+  padding: 8px;
+  background-color: var(--bv-color-stripe);
+  border: 1px solid var(--bv-color-border);
+  border-radius: var(--bv-radius-lg);
+  transition: background-color var(--bv-duration) var(--bv-ease), border-color var(--bv-duration) var(--bv-ease);
+}
+.col.is-over {
+  background-color: var(--bv-alert-info-bg);
+  border-color: var(--bv-alert-info-border);
+}
+.col-head {
+  display: flex;
+  gap: 7px;
+  align-items: center;
+  margin: 0;
+  padding: 2px 4px 4px;
+}
+.col-head h2 {
+  flex: 1;
+  margin: 0;
+  color: var(--bv-color-text-soft);
+}
+.col-cards {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+/* Cards can be dragged, so they are raised like a button. */
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 8px 10px;
+  color: var(--bv-color-text);
+  text-decoration: none;
+  cursor: grab;
+  background-color: var(--bv-color-surface);
+  border: 1px solid var(--bv-color-border);
+  border-block-end-color: var(--bv-color-button-border);
+  border-radius: var(--bv-radius);
+  box-shadow: var(--bv-shadow-button);
+  transition: box-shadow var(--bv-duration) var(--bv-ease), opacity var(--bv-duration) var(--bv-ease);
+}
+@media (hover: hover) {
+  .card:hover {
+    color: var(--bv-color-text);
+    box-shadow: 0 2px 6px rgba(var(--bv-shadow-rgb), 0.12);
+  }
+}
+.card:active {
+  cursor: grabbing;
+}
+.card.is-dragging {
+  opacity: 0.45;
+}
+.card .task-id {
+  width: auto;
+}
+.card-title {
+  line-height: 1.35;
+}
+.card.is-done .card-title {
+  color: var(--bv-color-muted);
+}
+.card-meta {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin-block-start: 2px;
+  font-size: 0.75rem;
+  color: var(--bv-color-muted);
+}
+.card-meta .checks {
+  display: inline-flex;
+  gap: 4px;
+  align-items: center;
+}
+.col .add {
+  align-self: flex-start;
+  padding: 4px;
+  text-decoration: none;
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+.col .add.quiet {
+  font-weight: 400;
+  color: var(--bv-color-muted);
+}
+
+/* ---------- Notes ---------- */
+
+.notes {
+  display: flex;
+  flex-direction: column;
+  max-width: 700px;
+}
+.notes > p {
+  max-inline-size: none;
+  margin: 0 0 4px;
+  padding: 0 8px;
+  line-height: 1.5rem;
+  color: var(--bv-color-text-soft);
+}
+.notes h3 {
+  margin: 16px 0 4px;
+  padding: 0 8px;
+}
+.note-line {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  min-height: 30px;
+  padding: 0 8px;
+  border-radius: var(--bv-radius-sm);
+}
+.note-line::before {
+  flex: none;
+  width: 5px;
+  height: 5px;
+  content: "";
+  background-color: var(--bv-color-border-strong);
+  border-radius: 50%;
+}
+.note-line > .text {
+  flex: 1;
+  min-width: 0;
+}
+.note-line.is-done > .text {
+  color: var(--bv-color-muted);
+}
+.note-line.is-selected {
+  background-color: var(--bv-alert-info-bg);
+  box-shadow: inset 0 0 0 1px var(--bv-alert-info-border);
+}
+.note-line.is-new {
+  box-shadow: inset 0 0 0 1px var(--bv-alert-success-border);
+}
+.note-tag {
+  font: 0.75rem var(--bv-font-mono);
+  color: var(--bv-color-muted);
+}
+.chip {
+  flex: none;
+  display: inline-flex;
+  gap: 5px;
+  align-items: center;
+  height: 22px;
+  padding: 0 7px;
+  font: 0.75rem var(--bv-font-mono);
+  color: var(--bv-color-text-soft);
+  text-decoration: none;
+  background-color: var(--bv-color-surface);
+  border: 1px solid var(--bv-color-border);
+  border-radius: var(--bv-radius-sm);
+}
+@media (hover: hover) {
+  .chip:hover {
+    color: var(--bv-color-text);
+    border-color: var(--bv-color-field-border);
+  }
+}
+
+/* ---------- Command palette ---------- */
+
+.palette-page {
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  min-height: 100vh;
+  padding: 12vh 24px 24px;
+  background-color: var(--bv-color-track);
+}
+.palette {
+  width: 100%;
+  max-width: 560px;
+  padding: 10px;
+  background-color: var(--bv-color-surface);
+  border: 1px solid var(--bv-color-field-border);
+  border-radius: var(--bv-radius-lg);
+  box-shadow: 0 12px 30px rgba(var(--bv-shadow-rgb), 0.14), 0 1px 2px rgba(var(--bv-shadow-rgb), 0.08);
+}
+.palette-input {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.palette-input input {
+  flex: 1;
+  max-width: none;
+  height: 2.125rem;
+  font-size: 0.9375rem;
+}
+.palette-hint {
+  max-inline-size: none;
+  margin: 6px 2px 2px;
+  font-size: 0.75rem;
+  color: var(--bv-color-muted);
+}
+.palette h2 {
+  margin: 10px 0 2px;
+  padding: 0 10px;
+}
+.opt {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  width: 100%;
+  min-height: 34px;
+  padding: 0 10px;
+  font: inherit;
+  color: var(--bv-color-text);
+  text-align: start;
+  cursor: pointer;
+  background: transparent;
+  border: 0;
+  border-radius: var(--bv-radius);
+}
+@media (hover: hover) {
+  .opt:hover {
+    background-color: var(--bv-color-stripe);
+  }
+}
+.opt.is-active {
+  background-color: var(--bv-alert-info-bg);
+  box-shadow: inset 0 0 0 1px var(--bv-alert-info-border);
+}
+.opt .grow {
+  flex: 1;
+}
+.opt .task-id {
+  width: 40px;
+}
+.palette-foot {
+  display: flex;
+  gap: 16px;
+  margin-block-start: 6px;
+  padding: 10px 10px 2px;
+  font-size: 0.75rem;
+  color: var(--bv-color-muted);
+  border-block-start: 1px solid var(--bv-color-border);
+}
+
+/* ---------- Index of reference screens ---------- */
+
+.ref-index {
+  max-width: 640px;
+  margin: 0 auto;
+  padding: 48px 24px;
+}
+.ref-index ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-block-start: 1px solid var(--bv-color-border-soft);
+}
+.ref-index li a {
+  display: flex;
+  gap: 12px;
+  padding: 10px 8px;
+  color: var(--bv-color-text);
+  text-decoration: none;
+  border-block-end: 1px solid var(--bv-color-border-soft);
+}
+.ref-index li span {
+  font-size: 0.8125rem;
+  color: var(--bv-color-muted);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    transition: none !important;
+    animation: none !important;
+  }
+}

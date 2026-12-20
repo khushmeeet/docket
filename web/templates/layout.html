@@ -1,0 +1,23 @@
+{{define "layout"}}<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{if .Title}}{{.Title}} · {{end}}Docket</title>
+<link rel="icon" href="/static/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/static/bevel-0.7.0.css">
+<link rel="stylesheet" href="/static/docket.css">
+<script src="/static/docket.js" defer></script>
+</head>
+<body>
+<div class="app">
+{{template "sidebar" .}}
+{{template "main" .}}
+</div>
+{{template "new-task-dialog" .}}
+{{template "new-project-dialog" .}}
+{{if .EditProject}}{{template "edit-project-dialog" .}}{{end}}
+{{template "menus" .}}
+<div class="toast" role="status" aria-live="polite" hidden data-toast></div>
+</body>
+</html>{{end}}
