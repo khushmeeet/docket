@@ -885,6 +885,19 @@ dialog::backdrop {
   outline: 2px solid var(--bv-color-focus);
   outline-offset: -2px;
 }
+/* The selected card is the keyboard cursor of the board, marked like a selected row. */
+.card.is-selected,
+.card.is-selected:hover {
+  border-color: var(--bv-color-primary);
+  box-shadow: var(--bv-shadow-button), inset 2px 0 0 var(--bv-color-primary);
+}
+.card:focus-visible {
+  outline: 2px solid var(--bv-color-focus);
+  outline-offset: 1px;
+}
+.card .flag {
+  flex: none;
+}
 .empty {
   max-width: 460px;
   padding: 8px 8px 24px;

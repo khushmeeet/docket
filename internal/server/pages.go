@@ -5,6 +5,7 @@ import (
 	"errors"
 	"net/http"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/khushmeeet/docket/internal/store"
@@ -101,7 +102,7 @@ type statusGroup struct {
 }
 
 type projectData struct {
-	Project  store.Project
+	Head     projectHeader
 	Groups   []statusGroup // Inbox, Doing, To do, and Done when ShowDone
 	ShowDone bool
 	Panel    *store.Task
@@ -109,40 +110,53 @@ type projectData struct {
 	Selected string // the task ID of the selected row
 }
 
-// projectPage is the project list. With a task number in the path, the task panel is open.
-func (s *Server) projectPage(w http.ResponseWriter, r *http.Request) {
-	ctx := r.Context()
-	project, err := s.store.ProjectByKey(ctx, r.PathValue("key"))
+// projectHeader is the head of the project screens: the name, the counts, and the view switch.
+type projectHeader struct {
+	Project store.Project
+	View    string // list or board
+}
+
+// projectPageFor finds the project of a project screen and gives its page. It answers
+// the request itself, and gives ok false, when there is no such project, or when
+// the key in the path is not in capitals: /p/nl/board goes to /p/NL/board.
+func (s *Server) projectPageFor(w http.ResponseWriter, r *http.Request) (store.Project, *page, bool) {
+	key := r.PathValue("key")
+	project, err := s.store.ProjectByKey(r.Context(), key)
 	if errors.Is(err, store.ErrNotFound) {
 		s.notFound(w, r)
-		return
+		return project, nil, false
 	}
 	if err != nil {
 		s.serverError(w, r, err)
-		return
+		return project, nil, false
 	}
-	if project.Key != r.PathValue("key") {
-		// Keys are in capitals: /p/nl goes to /p/NL.
-		to := "/p/" + project.Key
-		if seq := r.PathValue("seq"); seq != "" {
-			to += "/" + seq
-		}
+	if project.Key != key {
+		to := "/p/" + project.Key + strings.TrimPrefix(r.URL.Path, "/p/"+key)
 		if r.URL.RawQuery != "" {
 			to += "?" + r.URL.RawQuery
 		}
 		http.Redirect(w, r, to, http.StatusMovedPermanently)
-		return
+		return project, nil, false
 	}
-
 	p, err := s.newPage(r, project.Name, project.Key)
 	if err != nil {
 		s.serverError(w, r, err)
-		return
+		return project, nil, false
 	}
 	if !project.Archived() {
 		p.EditProject = &project
 	}
-	d := projectData{Project: project, ShowDone: r.URL.Query().Get("done") == "1"}
+	return project, p, true
+}
+
+// projectPage is the project list. With a task number in the path, the task panel is open.
+func (s *Server) projectPage(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	project, p, ok := s.projectPageFor(w, r)
+	if !ok {
+		return
+	}
+	d := projectData{Head: projectHeader{Project: project, View: "list"}, ShowDone: r.URL.Query().Get("done") == "1"}
 
 	if seq := r.PathValue("seq"); seq != "" {
 		n, err := strconv.Atoi(seq)
@@ -182,6 +196,65 @@ func (s *Server) projectPage(w http.ResponseWriter, r *http.Request) {
 	}
 	p.Data = d
 	s.render(w, http.StatusOK, "project", p)
+}
+
+// boardDone is the number of done tasks that the Done column shows, until the user asks for all.
+const boardDone = 3
+
+type boardColumn struct {
+	Status  store.Status
+	Count   int          // all the tasks with the status, also those that do not show
+	Tasks   []store.Task // the cards
+	Earlier int          // the done tasks that do not show
+	Fewer   bool         // all done tasks show, and a link can show only the recent ones
+}
+
+type boardData struct {
+	Head    projectHeader
+	Columns []boardColumn
+	AllDone bool
+}
+
+// boardPage shows the tasks of one project in four columns, one for each status.
+// The Done column shows the most recently done tasks, and the number of earlier ones.
+func (s *Server) boardPage(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	project, p, ok := s.projectPageFor(w, r)
+	if !ok {
+		return
+	}
+	p.Title = project.Name + " board"
+	d := boardData{Head: projectHeader{Project: project, View: "board"}, AllDone: r.URL.Query().Get("done") == "1"}
+
+	open, err := s.store.ProjectTasks(ctx, project.ID, false)
+	if err != nil {
+		s.serverError(w, r, err)
+		return
+	}
+	limit := boardDone
+	if d.AllDone {
+		limit = 0
+	}
+	done, err := s.store.DoneTasks(ctx, project.ID, limit)
+	if err != nil {
+		s.serverError(w, r, err)
+		return
+	}
+	byStatus := map[store.Status][]store.Task{store.StatusDone: done}
+	for _, t := range open {
+		byStatus[t.Status] = append(byStatus[t.Status], t)
+	}
+	for _, st := range store.Statuses {
+		col := boardColumn{Status: st, Tasks: byStatus[st], Count: len(byStatus[st])}
+		if st == store.StatusDone {
+			col.Count = project.Done
+			col.Earlier = max(0, project.Done-len(done))
+			col.Fewer = d.AllDone && project.Done > boardDone
+		}
+		d.Columns = append(d.Columns, col)
+	}
+	p.Data = d
+	s.render(w, http.StatusOK, "board", p)
 }
 
 // export gives all data as one JSON file.

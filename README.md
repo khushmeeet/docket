@@ -3,10 +3,11 @@
 A personal task manager: the work of all your projects in one place. One Go binary
 and PostgreSQL. The product spec is in `Docket product spec.md`.
 
-This is step 1 of the release plan (Core): projects, tasks, statuses, types, the
-sidebar, Now, Inbox, the project list, the task panel, the archive, new and edit
-project, and the keyboard shortcuts. The board, notes, search and the command
-palette come in steps 2 to 4.
+This is step 2 of the release plan. Step 1 (Core) gave projects, tasks, statuses, types,
+the sidebar, Now, Inbox, the project list, the task panel, the archive, new and edit
+project, and the keyboard shortcuts. Step 2 adds the board: four columns by status at
+`/p/KEY/board`, cards that drag to a different column, and the `h` and `l` keys. Notes,
+search and the command palette come in steps 3 and 4.
 
 ## Run
 
@@ -57,6 +58,8 @@ The templates, CSS, JavaScript and icon are embedded, so the binary is the only 
 | `f` | Set or remove the flag |
 | `e` | Edit the open task. In edit mode, `Enter` adds a step, `Backspace` in an empty step removes it, `Esc` saves |
 | `c` | New task |
+| `h` / `l` | Move the selected card one column to the left / right (Board) |
+| `v` | Next project view: list, board |
 | `r` | Restore the selected item (Archive) |
 | `Esc` | Close the task panel, or a dialog |
 | `⌘Enter` | Submit a dialog |
@@ -74,7 +77,7 @@ docket-reference/    static reference screens from the design canvas
 
 Every change is a plain form post that redirects back, so Docket works without
 JavaScript. `docket.js` sends the same forms with `fetch`, swaps in the new page,
-and adds the keyboard shortcuts.
+and adds the keyboard shortcuts and the drag on the board.
 
 ## Tests
 

@@ -40,6 +40,14 @@ var statusPaths = map[store.Status]string{
 	store.StatusDone:  `<circle cx="7" cy="7" r="6" fill="#4FA864"></circle><path d="M4.3 7.2l1.8 1.8 3.6-3.8" fill="none" stroke="#FFFFFF" stroke-width="1.5" stroke-linecap="round"></path>`,
 }
 
+// statusColors are the colors of the status icons, for the dots at the top of the board columns.
+var statusColors = map[store.Status]string{
+	store.StatusInbox: "#5F9FF0",
+	store.StatusTodo:  "#A89F90",
+	store.StatusDoing: "#D99A22",
+	store.StatusDone:  "#4FA864",
+}
+
 // statusIcon is the icon at the start of a task row. Screen readers read its status.
 func statusIcon(s store.Status) template.HTML {
 	return template.HTML(fmt.Sprintf(`<svg class="status" width="14" height="14" viewBox="0 0 14 14" role="img" aria-label="%s">%s</svg>`,
@@ -56,6 +64,7 @@ const (
 	typeGlyphHTML = `<svg width="13" height="13" viewBox="0 0 14 14" stroke-linejoin="round" aria-hidden="true"><path d="M1.75 7.25V2.25a.5.5 0 0 1 .5-.5h5l5 5-5.5 5.5z" fill="none" stroke="currentColor" stroke-width="1.4"></path><circle cx="4.75" cy="4.75" r="1" fill="currentColor"></circle></svg>`
 	chevronHTML   = `<svg width="9" height="9" viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true" style="opacity: 0.6"><path d="M2.5 4l2.5 2.5L7.5 4"></path></svg>`
 	plusIconHTML  = `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg>`
+	checkIconHTML = `<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg>`
 	closeIconHTML = `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg>`
 	editIconHTML  = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"></path><path d="M13.5 6.5l4 4"></path></svg>`
 )
@@ -68,6 +77,8 @@ var funcs = template.FuncMap{
 	"chevron":     func() template.HTML { return chevronHTML },
 	"plusIcon":    func() template.HTML { return plusIconHTML },
 	"closeIcon":   func() template.HTML { return closeIconHTML },
+	"checkIcon":   func() template.HTML { return checkIconHTML },
+	"statusColor": func(s store.Status) string { return statusColors[s] },
 	"editIcon":    func() template.HTML { return editIconHTML },
 	"markdown":    markdown,
 	"statuses":    func() []store.Status { return store.Statuses },

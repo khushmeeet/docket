@@ -1,0 +1,30 @@
+{{define "main"}}{{$d := .Data}}{{$p := $d.Head.Project}}
+<main class="main">
+{{template "project-head" dict "Head" $d.Head "URI" .URI}}
+<div class="board-scroll">
+<div class="board">
+{{range $d.Columns}}
+<section class="col" data-col="{{.Status}}" aria-label="{{.Status.Label}}">
+<div class="col-head"><span class="dot" style="width: 8px; height: 8px; background: {{statusColor .Status}}" aria-hidden="true"></span><h2 class="leader">{{.Status.Label}} <small>{{.Count}}</small></h2></div>
+<div class="col-cards">
+{{range .Tasks}}{{template "card" .}}{{end}}
+</div>
+{{if and (eq .Status "inbox") (not $p.Archived)}}<a href="{{withDialog $.URI "new-task"}}" class="add" data-open-dialog="new-task">+ Add task</a>{{end}}
+{{if .Earlier}}<a href="/p/{{$p.Key}}/board?done=1" class="add quiet">+ {{.Earlier}} earlier</a>{{end}}
+{{if .Fewer}}<a href="/p/{{$p.Key}}/board" class="add quiet">Show recent only</a>{{end}}
+</section>
+{{end}}
+</div>
+</div>
+<div class="hints">
+<span>Drag a card to change its status</span>
+<span><kbd class="kbd">h</kbd> <kbd class="kbd">l</kbd> move card left / right</span>
+<span><kbd class="kbd">j</kbd> <kbd class="kbd">k</kbd> select</span>
+<span><kbd class="kbd">↵</kbd> open</span>
+<span><kbd class="kbd">s</kbd> status</span>
+<span><kbd class="kbd">t</kbd> type</span>
+<span><kbd class="kbd">f</kbd> flag</span>
+<span><kbd class="kbd">v</kbd> next view</span>
+</div>
+</main>
+{{end}}
