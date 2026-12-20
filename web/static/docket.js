@@ -1,0 +1,525 @@
+// docket.js
+// Keyboard shortcuts and in-page updates for Docket. Plain JavaScript, no framework.
+//
+// The server makes every page, and every change is a plain form post that redirects
+// back. Without this file, Docket still works with links and forms. With it:
+// - links and forms go through fetch, and the new page replaces the old <body>, so
+//   the page does not flash and the selected row stays where it was;
+// - the keys in the spec work: j k Enter s t f e c r Esc, and the edit-mode keys.
+
+(() => {
+  'use strict';
+
+  const $ = (sel, el = document) => el.querySelector(sel);
+  const $$ = (sel, el = document) => [...el.querySelectorAll(sel)];
+
+  // Query parameters that only carry a reopened dialog. They leave the address bar.
+  const DIALOG_PARAMS = ['dialog', 'err', 'field', 'name', 'key', 'color', 'title', 'type', 'project'];
+
+  // ---------- Page swap ----------
+
+  let queue = Promise.resolve();
+  let nowFilter = 'all';
+
+  // visit loads a page, or sends a form, and puts the resulting page in place.
+  // Visits run one after the other, so fast key presses apply in order. opts may be a
+  // function: it runs when the visit's turn comes, after the earlier visits have swapped
+  // the page, so it reads the page as it is then. If it gives null, the visit is skipped.
+  function visit(url, opts = {}) {
+    queue = queue.then(() => {
+      const o = typeof opts === 'function' ? opts() : opts;
+      if (o) return load(url, o);
+    }).catch(() => {});
+    return queue;
+  }
+
+  async function load(url, { method = 'GET', body = null, push = true } = {}) {
+    const sel = selectedRow();
+    const prev = {
+      id: sel ? rowId(sel) : null,
+      index: sel ? rows().indexOf(sel) : -1,
+      path: location.pathname,
+      scroll: window.scrollY,
+    };
+    let res;
+    try {
+      res = await fetch(url, { method, body, credentials: 'same-origin', headers: { Accept: 'text/html' } });
+    } catch {
+      toast('Docket cannot reach the server.');
+      return;
+    }
+    // A change to something that is gone, for example a step removed in another tab:
+    // stay on this page, bring it up to date, and say so.
+    if (res.status === 404 && method !== 'GET') {
+      await load(location.href, { push: false });
+      toast('That is gone, perhaps changed in another tab. The page now shows the latest.');
+      return;
+    }
+    if (!res.ok && res.status !== 404) {
+      const text = (await res.text()).trim();
+      toast(res.status >= 500 || !text ? 'Something went wrong. The change was not saved.' : text);
+      return;
+    }
+    const doc = new DOMParser().parseFromString(await res.text(), 'text/html');
+    // A floating menu lives in the old body, so it goes with it.
+    closeMenu();
+    document.title = doc.title;
+    document.body.replaceWith(doc.body);
+
+    // A form post that did not redirect has its own URL in res.url, which is not a page.
+    const next = cleanURL(res.url);
+    if (next !== location.href && (method === 'GET' || res.redirected)) {
+      if (push && method === 'GET') history.pushState(null, '', next);
+      else history.replaceState(null, '', next);
+    }
+    const samePage = location.pathname === prev.path;
+    window.scrollTo(0, samePage ? prev.scroll : 0);
+    // On a narrow screen the task panel sits below the list, so a newly opened task scrolls into view.
+    const opened = panel();
+    if (!samePage && opened && window.innerWidth < 960) opened.scrollIntoView({ block: 'start' });
+    init(prev, samePage);
+  }
+
+  function cleanURL(href) {
+    const u = new URL(href, location.href);
+    DIALOG_PARAMS.forEach((k) => u.searchParams.delete(k));
+    return u.href;
+  }
+
+  // post sends one change, then shows the page that the server redirects to. fields may
+  // be a function, which runs when the post's turn comes (see visit); null skips the post.
+  // back is read then too, so it is the page that the earlier visits led to.
+  function post(action, fields) {
+    return visit(action, () => {
+      const f = typeof fields === 'function' ? fields() : fields;
+      if (!f) return null;
+      const body = new FormData();
+      Object.entries(f).forEach(([k, v]) => body.append(k, v));
+      body.append('back', location.pathname + location.search);
+      return { method: 'POST', body, push: false };
+    });
+  }
+
+  // liveTask gives the row or panel of a task as the page shows it now, with its status,
+  // type and flag, or null if the page no longer shows it.
+  const liveTask = (ref) => $(`[data-task="${CSS.escape(ref)}"][data-status]`);
+
+  function toast(text) {
+    const el = $('[data-toast]');
+    if (!el) return;
+    el.textContent = text;
+    el.hidden = false;
+    clearTimeout(toast.timer);
+    toast.timer = setTimeout(() => { el.hidden = true; }, 5000);
+  }
+
+  // init runs after the first load and after each swap.
+  function init(prev, samePage = false) {
+    // A dialog that the server opened, for example after a refused form, opens as a modal.
+    $$('dialog[open]').forEach((d) => {
+      d.close();
+      showDialog(d);
+    });
+
+    applyFilter();
+
+    if (!selectedRow() && prev) {
+      const list = rows();
+      const same = prev.id && list.find((r) => rowId(r) === prev.id);
+      if (same) select(same, false);
+      else if (samePage && prev.index >= 0 && list.length) select(list[Math.min(prev.index, list.length - 1)], false);
+    }
+
+    const edit = $('[data-edit]');
+    if (edit) {
+      const field = $('[data-autofocus]', edit);
+      field.focus();
+      field.setSelectionRange(field.value.length, field.value.length);
+    }
+
+    $$('[data-key-input]').forEach((input) => {
+      input.dataset.edited = String(input.value !== '');
+      checkKey(input);
+    });
+  }
+
+  // ---------- Rows and selection ----------
+
+  const rows = () => $$('[data-row]').filter((r) => r.offsetParent !== null);
+  const selectedRow = () => $('[data-row].is-selected');
+  const rowId = (row) => row.dataset.task || row.dataset.project;
+  const panel = () => $('[data-panel]');
+
+  function select(row, scroll = true) {
+    $$('[data-row].is-selected').forEach((r) => r.classList.remove('is-selected'));
+    row.classList.add('is-selected');
+    if (scroll) row.scrollIntoView({ block: 'nearest' });
+  }
+
+  function move(step) {
+    const list = rows();
+    if (!list.length) return;
+    const i = list.indexOf(selectedRow());
+    const next = i < 0 ? (step > 0 ? 0 : list.length - 1) : Math.max(0, Math.min(list.length - 1, i + step));
+    select(list[next]);
+  }
+
+  function rowLink(row) {
+    return row.matches('a[href]') ? row : $('[data-open]', row);
+  }
+
+  // The task that s, t and f act on: the selected row, or else the open task.
+  function currentTask() {
+    const row = selectedRow();
+    if (row && row.dataset.task && row.dataset.status) return { el: row, ...row.dataset };
+    const p = panel();
+    if (p && !p.matches('[data-edit]')) return { el: $('summary', p) || p, ...p.dataset };
+    return null;
+  }
+
+  // ---------- Status and type menus ----------
+
+  let menu = null;
+
+  function openMenu(kind, task) {
+    closeMenu();
+    const tpl = $(`#menu-${kind}`);
+    if (!tpl) return;
+    const el = document.createElement('div');
+    el.className = 'menu menu-float';
+    el.setAttribute('role', 'menu');
+    el.setAttribute('aria-label', kind === 'status' ? `Status of ${task.task}` : `Type of ${task.task}`);
+    el.append(tpl.content.cloneNode(true));
+    const current = task[kind];
+    const opts = $$('.opt', el);
+    opts.forEach((o) => {
+      const on = o.dataset.value === current;
+      o.classList.toggle('is-active', on);
+      o.setAttribute('aria-checked', String(on));
+    });
+    document.body.append(el);
+
+    const r = task.el.getBoundingClientRect();
+    const w = el.offsetWidth;
+    const h = el.offsetHeight;
+    const left = Math.max(8, Math.min(r.left + 60, window.innerWidth - w - 8));
+    const top = r.bottom + 4 + h > window.innerHeight ? Math.max(8, r.top - h - 4) : r.bottom + 4;
+    el.style.left = `${left}px`;
+    el.style.top = `${top}px`;
+
+    // The menu may open before an earlier change has reached the page, so the
+    // comparison waits for the post's turn.
+    const pick = (value) => {
+      closeMenu();
+      if (!value) return;
+      post(`/t/${task.task}/${kind}`, () => (liveTask(task.task)?.dataset[kind] === value ? null : { [kind]: value }));
+    };
+    el.addEventListener('click', (e) => {
+      const o = e.target.closest('.opt');
+      if (o) pick(o.dataset.value);
+    });
+    menu = { el, opts, pick };
+    (opts.find((o) => o.dataset.value === current) || opts[0]).focus();
+  }
+
+  function closeMenu() {
+    if (!menu) return;
+    menu.el.remove();
+    menu = null;
+  }
+
+  function menuKey(e) {
+    const { opts } = menu;
+    const i = opts.indexOf(document.activeElement);
+    if (e.key === 'Escape' || e.key === 'Tab') {
+      closeMenu();
+    } else if (e.key === 'ArrowDown' || e.key === 'j') {
+      opts[(i + 1) % opts.length].focus();
+    } else if (e.key === 'ArrowUp' || e.key === 'k') {
+      opts[(i - 1 + opts.length) % opts.length].focus();
+    } else if (/^[1-9]$/.test(e.key) && opts[Number(e.key) - 1]) {
+      menu.pick(opts[Number(e.key) - 1].dataset.value);
+    } else if (e.key === 'Enter' || e.key === ' ') {
+      if (i >= 0) menu.pick(opts[i].dataset.value);
+    } else {
+      return;
+    }
+    e.preventDefault();
+  }
+
+  // The Status and Type buttons in the task panel are <details> menus with plain forms.
+  function detailsKey(e, details) {
+    const opts = $$('.opt', details);
+    if (e.key === 'Escape') {
+      details.open = false;
+      $('summary', details).focus();
+    } else if (/^[1-9]$/.test(e.key) && opts[Number(e.key) - 1]) {
+      opts[Number(e.key) - 1].click();
+    } else {
+      return;
+    }
+    e.preventDefault();
+  }
+
+  // ---------- Dialogs ----------
+
+  function showDialog(d) {
+    d.showModal();
+    const field = $('[data-autofocus]', d);
+    if (field) {
+      field.focus();
+      field.select?.();
+    }
+  }
+
+  function openDialog(name) {
+    closeMenu();
+    $$('dialog[open]').forEach((d) => d.close());
+    const d = document.getElementById(name);
+    if (d) showDialog(d);
+  }
+
+  // New project: the key follows the name until the user types a key, and a key in use is an error.
+  function autoKey(name) {
+    const words = name.trim().split(/[^A-Za-z0-9]+/).filter(Boolean);
+    if (words.length > 1) return words.slice(0, 4).map((w) => w[0]).join('').toUpperCase().replace(/^[0-9]+/, '');
+    const w = (words[0] || '').toUpperCase().replace(/^[0-9]+/, '');
+    return w.slice(0, 1) + (w.slice(1).replace(/[AEIOU]/g, '').slice(0, 1) || w.slice(1, 2));
+  }
+
+  function checkKey(input) {
+    const used = Object.fromEntries((input.dataset.used || '').split(';').filter(Boolean).map((pair) => {
+      const at = pair.indexOf(':');
+      return [pair.slice(0, at), pair.slice(at + 1)];
+    }));
+    const key = input.value.trim().toUpperCase();
+    const owner = used[key];
+    const group = input.closest('[data-key-group]');
+    const help = document.getElementById(input.getAttribute('aria-describedby'));
+    group.classList.toggle('error', Boolean(owner));
+    input.setCustomValidity(owner ? `${key} is in use by ${owner}.` : '');
+    help.replaceChildren();
+    if (owner) {
+      help.textContent = `${key} is in use by ${owner}.`;
+    } else {
+      const code = document.createElement('code');
+      code.textContent = `${key || 'KEY'}-1`;
+      help.append('Task IDs start with it: ', code);
+    }
+  }
+
+  document.addEventListener('input', (e) => {
+    const t = e.target;
+    if (t.matches('[data-name-input]')) {
+      const key = $('[data-key-input]', t.closest('form'));
+      if (key && key.dataset.edited !== 'true') {
+        key.value = autoKey(t.value);
+        checkKey(key);
+      }
+    } else if (t.matches('[data-key-input]')) {
+      t.dataset.edited = String(t.value !== '');
+      checkKey(t);
+    }
+  });
+
+  // ---------- Edit mode in the task panel ----------
+
+  function newStep(after) {
+    const step = document.createElement('div');
+    step.className = 'step';
+    step.innerHTML = '<input type="hidden" name="step_id" value="0"><input type="text" name="step_text" class="input-block" aria-label="Checklist step" data-step>';
+    after.after(step);
+    return $('[data-step]', step);
+  }
+
+  function editKey(e, form) {
+    const t = e.target;
+    const mod = e.metaKey || e.ctrlKey;
+    if (e.key === 'Escape' || (mod && e.key === 'Enter')) {
+      e.preventDefault();
+      form.requestSubmit();
+      return;
+    }
+    if (t.id === 'ed-title' && e.key === 'Enter') {
+      e.preventDefault();
+      $('#ed-body', form).focus();
+      return;
+    }
+    if (!t.matches('[data-step]')) return;
+    const steps = $$('[data-step]', form);
+    const i = steps.indexOf(t);
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      if (t.selectionStart === t.value.length) newStep(t.closest('.step')).focus();
+    } else if (e.key === 'Backspace' && t.value === '' && steps.length > 1) {
+      e.preventDefault();
+      t.closest('.step').remove();
+      const to = steps[i - 1] || steps[i + 1];
+      to.focus();
+      to.setSelectionRange(to.value.length, to.value.length);
+    } else if (e.key === 'ArrowDown' && steps[i + 1]) {
+      e.preventDefault();
+      steps[i + 1].focus();
+    } else if (e.key === 'ArrowUp' && steps[i - 1]) {
+      e.preventDefault();
+      steps[i - 1].focus();
+    }
+  }
+
+  // ---------- Keyboard ----------
+
+  const isTyping = (el) => el.matches?.('input, textarea, select, [contenteditable]') ?? false;
+
+  document.addEventListener('keydown', (e) => {
+    if (e.defaultPrevented || e.isComposing) return;
+    if (menu) {
+      menuKey(e);
+      return;
+    }
+    const dialog = $('dialog[open]');
+    if (dialog) {
+      // Esc closes a modal dialog natively.
+      if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {
+        e.preventDefault();
+        $('form', dialog)?.requestSubmit();
+      }
+      return;
+    }
+    const edit = e.target.closest?.('[data-edit]');
+    if (edit) {
+      editKey(e, edit);
+      return;
+    }
+    if (isTyping(e.target) || e.metaKey || e.ctrlKey || e.altKey) return;
+    const details = $('details.menu-wrap[open]');
+    if (details) {
+      detailsKey(e, details);
+      return;
+    }
+    // Enter and Space on a focused button or link do what the button or link does.
+    if ((e.key === 'Enter' || e.key === ' ') && e.target.closest?.('a, button, summary, label')) return;
+
+    const task = currentTask();
+    switch (e.key) {
+      case 'j':
+      case 'ArrowDown':
+        move(1);
+        break;
+      case 'k':
+      case 'ArrowUp':
+        move(-1);
+        break;
+      case 'Enter': {
+        const row = selectedRow();
+        const link = row && rowLink(row);
+        if (!link) return;
+        visit(link.href);
+        break;
+      }
+      case 's':
+      case 't':
+        if (!task) return;
+        openMenu(e.key === 's' ? 'status' : 'type', task);
+        break;
+      case 'f': {
+        if (!task) return;
+        // Read the flag when the post's turn comes, so f f turns it on and off again.
+        const ref = task.task;
+        post(`/t/${ref}/flag`, () => {
+          const el = liveTask(ref);
+          return el ? { flagged: el.dataset.flagged === 'true' ? 'false' : 'true' } : null;
+        });
+        break;
+      }
+      case 'e': {
+        const link = $('[data-edit-link]');
+        if (!link) return;
+        visit(link.href);
+        break;
+      }
+      case 'c':
+        openDialog('new-task');
+        break;
+      case 'r': {
+        const button = selectedRow() && $('[data-restore]', selectedRow());
+        if (!button) return;
+        button.form.requestSubmit(button);
+        break;
+      }
+      case 'Escape': {
+        const close = $('[data-close]');
+        if (!close) return;
+        visit(close.href);
+        break;
+      }
+      default:
+        return;
+    }
+    e.preventDefault();
+  });
+
+  // ---------- Clicks, forms and history ----------
+
+  function applyFilter() {
+    $$('[data-filter]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.filter === nowFilter)));
+    $$('[data-group]').forEach((g) => { g.hidden = nowFilter !== 'all' && g.dataset.group !== nowFilter; });
+    const sel = selectedRow();
+    if (sel && sel.offsetParent === null) sel.classList.remove('is-selected');
+  }
+
+  document.addEventListener('click', (e) => {
+    if (menu && !menu.el.contains(e.target)) closeMenu();
+    // One open details menu at a time; a click outside closes it.
+    $$('details.menu-wrap[open]').forEach((d) => { if (!d.contains(e.target)) d.open = false; });
+
+    if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+
+    const filter = e.target.closest('[data-filter]');
+    if (filter) {
+      nowFilter = filter.dataset.filter;
+      applyFilter();
+      return;
+    }
+    const opener = e.target.closest('[data-open-dialog]');
+    if (opener) {
+      e.preventDefault();
+      openDialog(opener.dataset.openDialog);
+      return;
+    }
+    const row = e.target.closest('[data-row]');
+    if (row) select(row, false);
+
+    const a = e.target.closest('a[href]');
+    if (!a || a.target || a.hasAttribute('download') || a.origin !== location.origin) return;
+    if (a.pathname === location.pathname && a.search === location.search && a.hash) return;
+    e.preventDefault();
+    visit(a.href);
+  });
+
+  // Forms go through fetch. A Cancel button with formmethod="dialog" closes its dialog natively.
+  document.addEventListener('submit', (e) => {
+    const form = e.target;
+    const submitter = e.submitter;
+    const method = (submitter?.getAttribute('formmethod') || form.getAttribute('method') || 'get').toLowerCase();
+    if (method !== 'post') return;
+    e.preventDefault();
+    const action = submitter?.hasAttribute('formaction') ? submitter.formAction : form.action;
+    visit(action, { method: 'POST', body: new FormData(form, submitter), push: false });
+  });
+
+  // A checklist box saves at once.
+  document.addEventListener('change', (e) => {
+    const box = e.target;
+    if (!box.matches('[data-check]')) return;
+    const p = box.closest('[data-panel]');
+    post(`/t/${p.dataset.task}/check`, { item: box.dataset.check, done: String(box.checked) });
+  });
+
+  window.addEventListener('popstate', () => visit(location.href, { push: false }));
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => init(null));
+  else init(null);
+
+  // The first page may carry a reopened dialog's parameters; they leave the address bar.
+  if (cleanURL(location.href) !== location.href) history.replaceState(null, '', cleanURL(location.href));
+})();

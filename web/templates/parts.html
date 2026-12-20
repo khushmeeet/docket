@@ -1,0 +1,151 @@
+{{define "sidebar"}}
+<nav class="sidebar" aria-label="Sidebar">
+<a href="/" class="sidebar-brand"><img src="/static/icon.svg" width="20" height="20" alt="">Docket</a>
+<div class="sidebar-actions">
+<a href="{{withDialog .URI "new-task"}}" class="btn btn-primary" data-open-dialog="new-task">{{plusIcon}}New task<kbd class="kbd">C</kbd></a>
+</div>
+<div class="side-group">
+<h2>Views</h2>
+<a href="/inbox" class="side-link"{{if eq .Nav "inbox"}} aria-current="page"{{end}}>Inbox{{if .InboxCount}}<span class="count">{{.InboxCount}}</span>{{end}}</a>
+<a href="/" class="side-link"{{if eq .Nav "now"}} aria-current="page"{{end}}>Now{{if .NowCount}}<span class="count">{{.NowCount}}</span>{{end}}</a>
+<a href="/archive" class="side-link"{{if eq .Nav "archive"}} aria-current="page"{{end}}>Archive</a>
+</div>
+<div class="side-group">
+<div class="side-head"><h2>Projects</h2><a href="{{withDialog .URI "new-project"}}" class="btn btn-icon" aria-label="New project" title="New project" data-open-dialog="new-project">{{plusIcon}}</a></div>
+{{range .Projects}}<a href="/p/{{.Key}}" class="side-link"{{if eq $.Nav .Key}} aria-current="page"{{end}}><span class="dot" style="background: {{.Color}}" aria-hidden="true"></span>{{.Name}}{{if .Open}}<span class="count">{{.Open}}</span>{{end}}</a>
+{{end}}
+</div>
+</nav>
+{{end}}
+
+{{/* A task row. Takes dict "T" task, "Sel" selected task ID, "Project" true to show the project. */}}
+{{define "row"}}{{$t := .T}}<a href="/p/{{$t.ProjectKey}}/{{$t.Seq}}" class="task-row{{if eq .Sel $t.Ref}} is-selected{{end}}{{if eq $t.Status "done"}} is-done{{end}}" data-row data-task="{{$t.Ref}}" data-flagged="{{$t.Flagged}}" data-status="{{$t.Status}}" data-type="{{$t.Type}}">{{statusIcon $t.Status}}<span class="task-id">{{$t.Ref}}</span><span class="title">{{$t.Title}}</span>{{if $t.Flagged}}{{flagIcon}}{{end}}{{if $t.ChecksTotal}}<span class="meta">{{$t.ChecksDone}} of {{$t.ChecksTotal}}</span>{{end}}{{if .Project}}<span class="meta"><span class="dot" style="width: 6px; height: 6px; background: {{$t.ProjectColor}}" aria-hidden="true"></span>{{$t.ProjectName}}</span>{{end}}<span class="label {{$t.Type.LabelClass}}">{{$t.Type.Label}}</span></a>
+{{end}}
+
+{{define "new-task-dialog"}}{{$open := eq .Dialog "new-task"}}
+<dialog id="new-task" class="dialog" aria-labelledby="nt-head"{{if $open}} open{{end}}>
+<form method="post" action="/tasks">
+<input type="hidden" name="back" value="{{.URI}}">
+<div class="dialog-head"><h3 id="nt-head">New task</h3><kbd class="kbd">esc</kbd></div>
+{{if .Projects}}
+{{if and $open .Err}}<p class="alert alert-error dialog-err">{{.Err}}</p>{{end}}
+<div class="control-group">
+<label for="nt-title">Title</label>
+<input id="nt-title" name="title" type="text" class="input-block" autocomplete="off" required maxlength="200" value="{{if $open}}{{.Form.Get "title"}}{{end}}" data-autofocus>
+</div>
+<div class="dialog-row">
+<div class="control-group">
+<label for="nt-project">Project</label>
+<select id="nt-project" name="project">{{range .Projects}}<option value="{{.Key}}"{{if eq .Key $.NewTaskKey}} selected{{end}}>{{.Name}}</option>{{end}}</select>
+</div>
+<div class="control-group">
+<label for="nt-type">Type</label>
+{{$ty := ""}}{{if $open}}{{$ty = .Form.Get "type"}}{{end}}
+<select id="nt-type" name="type">{{range types}}<option value="{{.}}"{{if eq (print .) $ty}} selected{{end}}>{{.Label}}</option>{{end}}</select>
+</div>
+</div>
+<div class="dialog-foot">
+<span class="note">It goes into Inbox.</span>
+<button type="submit" class="btn" formmethod="dialog" formnovalidate>Cancel</button>
+<button type="submit" class="btn btn-primary">Create task<kbd class="kbd">⌘↵</kbd></button>
+</div>
+{{else}}
+<p class="dialog-text">Make a project first. Each task is in one project.</p>
+<div class="dialog-foot">
+<span class="spacer"></span>
+<button type="submit" class="btn" formmethod="dialog" formnovalidate>Cancel</button>
+<a href="{{withDialog .URI "new-project"}}" class="btn btn-primary" data-open-dialog="new-project">New project</a>
+</div>
+{{end}}
+</form>
+</dialog>
+{{end}}
+
+{{/* The fields of the New project and Edit project dialogs.
+     Takes dict "ID" prefix, "Name", "Key", "Color", "Locked", "Used", "Err", "Field", "Colors". */}}
+{{define "project-fields"}}
+{{if and .Err (ne .Field "key") (ne .Field "name")}}<p class="alert alert-error dialog-err">{{.Err}}</p>{{end}}
+<div class="control-group{{if eq .Field "name"}} error{{end}}">
+<label for="{{.ID}}-name">Name</label>
+<input id="{{.ID}}-name" name="name" type="text" class="input-block" autocomplete="off" required maxlength="60" value="{{.Name}}" data-name-input data-autofocus>
+{{if eq .Field "name"}}<span class="help-block">{{.Err}}</span>{{end}}
+</div>
+<div class="control-group{{if eq .Field "key"}} error{{end}}" data-key-group>
+<label for="{{.ID}}-key">Key</label>
+<div class="key-field">
+{{if .Locked}}
+<input id="{{.ID}}-key" type="text" value="{{.Key}}" disabled aria-describedby="{{.ID}}-key-help">
+<span class="help-block" id="{{.ID}}-key-help">Locked, because {{.Name}} has tasks.</span>
+{{else}}
+<input id="{{.ID}}-key" name="key" type="text" maxlength="4" autocomplete="off" spellcheck="false" required pattern="[A-Za-z][A-Za-z0-9]{1,3}" title="2 to 4 letters or digits, first a letter" value="{{.Key}}" aria-describedby="{{.ID}}-key-help" data-key-input data-used="{{.Used}}">
+<span class="help-block" id="{{.ID}}-key-help">{{if eq .Field "key"}}{{.Err}}{{else}}Task IDs start with it: <code>{{if .Key}}{{.Key}}{{else}}KEY{{end}}-1</code>{{end}}</span>
+{{end}}
+</div>
+</div>
+<fieldset class="control-group">
+<legend>Color</legend>
+<div class="swatches">{{$c := .Color}}{{$id := .ID}}{{range .Colors}}<label class="swatch"><input type="radio" name="color" class="visually-hidden" value="{{.Hex}}" aria-label="{{.Name}}"{{if eq .Hex $c}} checked{{end}}><span style="background: {{.Hex}}"></span></label>{{end}}</div>
+</fieldset>
+{{end}}
+
+{{define "new-project-dialog"}}{{$open := eq .Dialog "new-project"}}
+{{$name := ""}}{{$key := ""}}{{$color := .NewColor}}{{$err := ""}}{{$field := ""}}
+{{if $open}}{{$name = .Form.Get "name"}}{{$key = .Form.Get "key"}}{{with .Form.Get "color"}}{{$color = .}}{{end}}{{$err = .Err}}{{$field = .ErrField}}{{end}}
+<dialog id="new-project" class="dialog" aria-labelledby="np-head"{{if $open}} open{{end}}>
+<form method="post" action="/projects">
+<input type="hidden" name="back" value="{{.URI}}">
+<div class="dialog-head"><h3 id="np-head">New project</h3><kbd class="kbd">esc</kbd></div>
+{{template "project-fields" dict "ID" "np" "Name" $name "Key" $key "Color" $color "Locked" false "Used" .UsedKeys "Err" $err "Field" $field "Colors" .Colors}}
+<div class="dialog-foot">
+<span class="note">It opens on its task list.</span>
+<button type="submit" class="btn" formmethod="dialog" formnovalidate>Cancel</button>
+<button type="submit" class="btn btn-primary">Create project<kbd class="kbd">⌘↵</kbd></button>
+</div>
+</form>
+</dialog>
+{{end}}
+
+{{define "edit-project-dialog"}}{{$p := .EditProject}}{{$open := eq .Dialog "edit-project"}}
+{{$name := $p.Name}}{{$key := $p.Key}}{{$color := $p.Color}}{{$err := ""}}{{$field := ""}}
+{{if $open}}{{$name = .Form.Get "name"}}{{with .Form.Get "key"}}{{$key = .}}{{end}}{{with .Form.Get "color"}}{{$color = .}}{{end}}{{$err = .Err}}{{$field = .ErrField}}{{end}}
+<dialog id="edit-project" class="dialog" aria-labelledby="ep-head"{{if $open}} open{{end}}>
+<form method="post" action="/p/{{$p.Key}}/edit">
+<input type="hidden" name="back" value="{{.URI}}">
+<div class="dialog-head"><h3 id="ep-head">Edit project</h3><kbd class="kbd">esc</kbd></div>
+{{template "project-fields" dict "ID" "ep" "Name" $name "Key" $key "Color" $color "Locked" $p.HasTasks "Used" (usedExcept .UsedKeys $p.Key) "Err" $err "Field" $field "Colors" .Colors}}
+<div class="dialog-foot">
+<button type="submit" class="btn" formaction="/p/{{$p.Key}}/archive" formnovalidate>Archive project</button>
+<span class="spacer"></span>
+<button type="submit" class="btn" formmethod="dialog" formnovalidate>Cancel</button>
+<button type="submit" class="btn btn-primary">Save<kbd class="kbd">⌘↵</kbd></button>
+</div>
+</form>
+</dialog>
+{{end}}
+
+{{/* docket.js copies these into the menu that s and t open on a selected row. */}}
+{{define "menus"}}
+<template id="menu-status">{{range $i, $s := statuses}}<button type="button" class="opt" role="menuitemradio" data-value="{{$s}}">{{statusGlyph $s}}<span class="grow">{{$s.Label}}</span><kbd class="kbd">{{inc $i}}</kbd></button>{{end}}</template>
+<template id="menu-type">{{range $i, $t := types}}<button type="button" class="opt" role="menuitemradio" data-value="{{$t}}"><span class="grow">{{$t.Label}}</span><span class="type-swatch type-{{$t}}" aria-hidden="true"></span><kbd class="kbd">{{inc $i}}</kbd></button>{{end}}</template>
+{{end}}
+
+{{/* The Status and Type buttons of the task panel. They are plain forms in a details element. */}}
+{{define "status-menu"}}{{$t := .T}}
+<details class="menu-wrap">
+<summary class="btn" aria-label="Status: {{$t.Status.Label}}">{{statusGlyph $t.Status}}{{$t.Status.Label}}{{chevron}}</summary>
+<form method="post" action="/t/{{$t.Ref}}/status" class="menu" role="menu">
+<input type="hidden" name="back" value="{{.URI}}">
+{{range $i, $s := statuses}}<button type="submit" name="status" value="{{$s}}" class="opt{{if eq $s $t.Status}} is-active{{end}}" role="menuitemradio" aria-checked="{{eq $s $t.Status}}">{{statusGlyph $s}}<span class="grow">{{$s.Label}}</span><kbd class="kbd">{{inc $i}}</kbd></button>{{end}}
+</form>
+</details>
+{{end}}
+
+{{define "type-menu"}}{{$t := .T}}
+<details class="menu-wrap">
+<summary class="btn" aria-label="Type: {{$t.Type.Label}}">{{typeGlyph}}{{$t.Type.Label}}{{chevron}}</summary>
+<form method="post" action="/t/{{$t.Ref}}/type" class="menu" role="menu">
+<input type="hidden" name="back" value="{{.URI}}">
+{{range $i, $ty := types}}<button type="submit" name="type" value="{{$ty}}" class="opt{{if eq $ty $t.Type}} is-active{{end}}" role="menuitemradio" aria-checked="{{eq $ty $t.Type}}"><span class="grow">{{$ty.Label}}</span><span class="type-swatch type-{{$ty}}" aria-hidden="true"></span><kbd class="kbd">{{inc $i}}</kbd></button>{{end}}
+</form>
+</details>
+{{end}}

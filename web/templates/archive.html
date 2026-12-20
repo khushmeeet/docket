@@ -1,0 +1,29 @@
+{{define "main"}}{{$d := .Data}}
+<main class="main">
+<div class="page-title">
+<h1>Archive <small>Moved out of the main screens. Nothing here is deleted.</small></h1>
+</div>
+{{if $d.Projects}}
+<section class="tasks" aria-label="Projects">
+<h2 class="leader">Projects <small>{{len $d.Projects}}</small></h2>
+{{range $d.Projects}}<div class="task-row project-row" data-row data-project="{{.Key}}"><span class="dot" style="background: {{.Color}}; margin: 0 3px" aria-hidden="true"></span><span class="task-id">{{.Key}}</span><a href="/p/{{.Key}}" class="title" data-open>{{.Name}}</a><span class="meta">{{plural .Total "task" "tasks"}}</span><span class="when">{{shortDate .ArchivedAt}}</span><form method="post" action="/p/{{.Key}}/restore" class="inline-form"><input type="hidden" name="back" value="/archive"><button type="submit" class="btn btn-small restore" data-restore>Restore</button></form></div>
+{{end}}
+</section>
+{{end}}
+{{range $d.Months}}
+<section class="tasks" aria-label="{{.Label}}">
+<h2 class="leader">{{.Label}} <small>{{len .Tasks}}</small></h2>
+{{range .Tasks}}<div class="task-row" data-row data-task="{{.Ref}}">{{statusIcon .Status}}<span class="task-id">{{.Ref}}</span><a href="/p/{{.ProjectKey}}/{{.Seq}}" class="title" data-open>{{.Title}}</a><span class="meta"><span class="dot" style="width: 6px; height: 6px; background: {{.ProjectColor}}" aria-hidden="true"></span>{{.ProjectName}}</span><span class="label {{.Type.LabelClass}}">{{.Type.Label}}</span><span class="when">{{shortDate .ArchivedAt}}</span><form method="post" action="/t/{{.Ref}}/restore" class="inline-form"><input type="hidden" name="back" value="/archive"><button type="submit" class="btn btn-small restore" data-restore>Restore</button></form></div>
+{{end}}
+</section>
+{{end}}
+{{if not (or $d.Projects $d.Months)}}<p class="more">Nothing is archived. The Archive button on a task or a project moves it here.</p>{{end}}
+<div class="hints">
+<span><kbd class="kbd">j</kbd> <kbd class="kbd">k</kbd> move</span>
+<span><kbd class="kbd">↵</kbd> open</span>
+<span><kbd class="kbd">r</kbd> restore</span>
+<span class="spacer"></span>
+<a href="/export.json" download>Export all data as JSON</a>
+</div>
+</main>
+{{end}}

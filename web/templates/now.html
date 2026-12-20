@@ -1,0 +1,36 @@
+{{define "main"}}{{$d := .Data}}
+<main class="main">
+<div class="page-title">
+<h1>Now <small>In progress or flagged, across all projects</small></h1>
+</div>
+{{if not .Projects}}
+<div class="empty">
+<p>Docket keeps the work of all your projects in one place. Start with a project: it has a name, a short key for task IDs, and a color.</p>
+<a href="{{withDialog .URI "new-project"}}" class="btn btn-primary" data-open-dialog="new-project">{{plusIcon}}New project</a>
+</div>
+{{else}}
+<div class="toolbar">
+<div class="btn-group" role="group" aria-label="Show">
+<button type="button" class="btn btn-small" aria-pressed="true" data-filter="all">All</button><button type="button" class="btn btn-small" aria-pressed="false" data-filter="doing">Doing</button><button type="button" class="btn btn-small" aria-pressed="false" data-filter="flagged">Flagged</button>
+</div>
+</div>
+<section class="tasks" data-group="doing" aria-label="Doing">
+<h2 class="leader">Doing <small>{{len $d.Doing}}</small></h2>
+{{range $d.Doing}}{{template "row" dict "T" . "Sel" "" "Project" true}}{{else}}<p class="more">No task is in Doing. Press <kbd class="kbd">s</kbd> on a task to change its status.</p>{{end}}
+</section>
+<section class="tasks" data-group="flagged" aria-label="Flagged">
+<h2 class="leader">Flagged <small>{{len $d.Flagged}}</small></h2>
+{{range $d.Flagged}}{{template "row" dict "T" . "Sel" "" "Project" true}}{{else}}<p class="more">No flagged tasks. Press <kbd class="kbd">f</kbd> on a task to flag it.</p>{{end}}
+</section>
+{{if .InboxCount}}<p class="inbox-note">{{plural .InboxCount "task" "tasks"}} in Inbox to sort · <a href="/inbox">Sort</a></p>{{end}}
+{{end}}
+<div class="hints">
+<span><kbd class="kbd">j</kbd> <kbd class="kbd">k</kbd> move</span>
+<span><kbd class="kbd">↵</kbd> open</span>
+<span><kbd class="kbd">s</kbd> status</span>
+<span><kbd class="kbd">t</kbd> type</span>
+<span><kbd class="kbd">f</kbd> flag</span>
+<span><kbd class="kbd">c</kbd> new task</span>
+</div>
+</main>
+{{end}}

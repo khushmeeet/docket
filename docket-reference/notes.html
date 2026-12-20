@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nightlight notes · Docket</title>
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="bevel-0.7.0.css">
+<link rel="stylesheet" href="docket.css">
+<script src="docket.js" defer></script>
+</head>
+<body>
+<div class="app">
+<nav class="sidebar" aria-label="Sidebar">
+<a href="now.html" class="sidebar-brand"><img src="icon.svg" width="20" height="20" alt="">Docket</a>
+<div class="sidebar-actions">
+<button type="button" class="btn btn-primary"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg>New task<kbd class="kbd">C</kbd></button>
+<a href="search.html" class="btn"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"></circle><path d="M16 16l4.5 4.5"></path></svg>Search<kbd class="kbd">/</kbd></a>
+</div>
+<div class="side-group">
+<h2>Views</h2>
+<a href="inbox.html" class="side-link">Inbox<span class="count">6</span></a>
+<a href="now.html" class="side-link">Now<span class="count">5</span></a>
+<a href="archive.html" class="side-link">Archive</a>
+</div>
+<div class="side-group">
+<div class="side-head"><h2>Projects</h2><a href="new-project.html" class="btn btn-icon" aria-label="New project" title="New project"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg></a></div>
+<a href="notes.html" class="side-link" aria-current="page"><span class="dot" style="background: #E9B83A" aria-hidden="true"></span>Nightlight<span class="count">7</span></a>
+<a href="project.html" class="side-link"><span class="dot" style="background: #F0896A" aria-hidden="true"></span>hearth<span class="count">4</span></a>
+<a href="project.html" class="side-link"><span class="dot" style="background: #5F9FF0" aria-hidden="true"></span>bevel.css<span class="count">3</span></a>
+<a href="project.html" class="side-link"><span class="dot" style="background: #A98BE0" aria-hidden="true"></span>dyk<span class="count">2</span></a>
+<a href="project.html" class="side-link"><span class="dot" style="background: #6CC08B" aria-hidden="true"></span>leechess<span class="count">1</span></a>
+</div>
+</nav>
+<main class="main">
+<div class="page-title">
+<h1>Nightlight</h1>
+<span class="label">NL</span>
+<a href="edit-project.html" class="btn btn-small btn-square" aria-label="Edit project" title="Edit project"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"></path><path d="M13.5 6.5l4 4"></path></svg></a>
+<span class="meta" data-summary>7 open · 12 done</span>
+<div class="progress" aria-hidden="true"><div class="bar" data-progress-bar style="width: 63%"></div></div>
+<span class="spacer"></span>
+<div class="btn-group" role="group" aria-label="View"><a href="project.html" class="btn btn-small">List</a><a href="board.html" class="btn btn-small">Board</a><a href="notes.html" class="btn btn-small active" aria-current="page">Notes</a></div>
+</div>
+<article class="notes" aria-label="Nightlight notes">
+<p>Board and card games to play with friends at night, under a warm lamp. No ads and no selling.</p>
+<h3>Must have</h3>
+<div class="note-line"><span class="text">Play as a guest from a shared game link, no account</span><a href="project.html" class="chip"><svg width="12" height="12" viewBox="0 0 14 14" role="img" aria-label="Doing"><circle cx="7" cy="7" r="5.5" fill="none" stroke="#D99A22" stroke-width="1.8"></circle><path d="M7 1.5a5.5 5.5 0 0 1 0 11z" fill="#D99A22"></path></svg>NL-14</a></div>
+<div class="note-line"><span class="text">Invite friends by email</span><a href="project.html" class="chip"><svg width="12" height="12" viewBox="0 0 14 14" role="img" aria-label="To do"><circle cx="7" cy="7" r="5.5" fill="none" stroke="#A89F90" stroke-width="1.8"></circle></svg>NL-11</a></div>
+<div class="note-line is-done"><span class="text">Email and password sign-in</span><a href="project.html" class="chip"><svg width="12" height="12" viewBox="0 0 14 14" role="img" aria-label="Done"><circle cx="7" cy="7" r="6" fill="#4FA864"></circle><path d="M4.3 7.2l1.8 1.8 3.6-3.8" fill="none" stroke="#FFFFFF" stroke-width="1.5" stroke-linecap="round"></path></svg>NL-13</a></div>
+<div class="note-line is-done"><span class="text">Count games played, keep no game history</span><a href="project.html" class="chip"><svg width="12" height="12" viewBox="0 0 14 14" role="img" aria-label="Done"><circle cx="7" cy="7" r="6" fill="#4FA864"></circle><path d="M4.3 7.2l1.8 1.8 3.6-3.8" fill="none" stroke="#FFFFFF" stroke-width="1.5" stroke-linecap="round"></path></svg>NL-10</a></div>
+<div class="note-line"><span class="text">Games: Uno, chess, solitaire, mahjong, Go</span></div>
+<h3>Ideas</h3>
+<div class="note-line"><span class="text">Lamp logo, warm yellow light</span><a href="project.html" class="chip"><svg width="12" height="12" viewBox="0 0 14 14" role="img" aria-label="To do"><circle cx="7" cy="7" r="5.5" fill="none" stroke="#A89F90" stroke-width="1.8"></circle></svg>NL-9</a></div>
+<div class="note-line"><span class="text">Find a source for mahjong tile art</span><a href="project.html" class="chip"><svg width="12" height="12" viewBox="0 0 14 14" role="img" aria-label="Inbox"><circle cx="7" cy="7" r="5.5" fill="none" stroke="#5F9FF0" stroke-width="1.8" stroke-dasharray="2 2"></circle></svg>NL-17</a></div>
+<div class="note-line"><span class="text">Mobile app, same backend</span><a href="project.html" class="chip"><svg width="12" height="12" viewBox="0 0 14 14" role="img" aria-label="Inbox"><circle cx="7" cy="7" r="5.5" fill="none" stroke="#5F9FF0" stroke-width="1.8" stroke-dasharray="2 2"></circle></svg>NL-6</a></div>
+<h3>Bugs</h3>
+<div class="note-line"><span class="text">Uno: stacking draw-two cards does not work</span><a href="project.html" class="chip"><svg width="12" height="12" viewBox="0 0 14 14" role="img" aria-label="To do"><circle cx="7" cy="7" r="5.5" fill="none" stroke="#A89F90" stroke-width="1.8"></circle></svg>NL-15</a></div>
+<div class="note-line is-done"><span class="text">Guest games stay in the database after they end</span><a href="project.html" class="chip"><svg width="12" height="12" viewBox="0 0 14 14" role="img" aria-label="Done"><circle cx="7" cy="7" r="6" fill="#4FA864"></circle><path d="M4.3 7.2l1.8 1.8 3.6-3.8" fill="none" stroke="#FFFFFF" stroke-width="1.5" stroke-linecap="round"></path></svg>NL-12</a></div>
+<div class="note-line is-selected"><span class="text">Lobby does not update when a friend leaves <span class="note-tag">#bug</span></span><button type="button" class="btn btn-primary btn-small" data-make="NL-18">Make task<kbd class="kbd">⌘↵</kbd></button></div>
+</article>
+<div class="hints">
+<span><kbd class="kbd">⌘↵</kbd> make a task from the line</span>
+<span><kbd class="kbd">#bug</kbd> <kbd class="kbd">#enhancement</kbd> set the type</span>
+<span><kbd class="kbd">e</kbd> edit the notes</span>
+<span><kbd class="kbd">v</kbd> next view</span>
+</div>
+</main>
+</div>
+</body>
+</html>

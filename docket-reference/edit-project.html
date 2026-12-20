@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Edit project · Docket</title>
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="bevel-0.7.0.css">
+<link rel="stylesheet" href="docket.css">
+<script src="docket.js" defer></script>
+</head>
+<body>
+<div class="app">
+<nav class="sidebar" aria-label="Sidebar">
+<a href="now.html" class="sidebar-brand"><img src="icon.svg" width="20" height="20" alt="">Docket</a>
+<div class="sidebar-actions">
+<button type="button" class="btn btn-primary"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg>New task<kbd class="kbd">C</kbd></button>
+<a href="search.html" class="btn"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"></circle><path d="M16 16l4.5 4.5"></path></svg>Search<kbd class="kbd">/</kbd></a>
+</div>
+<div class="side-group">
+<h2>Views</h2>
+<a href="inbox.html" class="side-link">Inbox<span class="count">6</span></a>
+<a href="now.html" class="side-link">Now<span class="count">5</span></a>
+<a href="archive.html" class="side-link">Archive</a>
+</div>
+<div class="side-group">
+<div class="side-head"><h2>Projects</h2><a href="new-project.html" class="btn btn-icon" aria-label="New project" title="New project"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg></a></div>
+<a href="project.html" class="side-link" aria-current="page"><span class="dot" style="background: #E9B83A" aria-hidden="true"></span>Nightlight<span class="count">7</span></a>
+<a href="project.html" class="side-link"><span class="dot" style="background: #F0896A" aria-hidden="true"></span>hearth<span class="count">4</span></a>
+<a href="project.html" class="side-link"><span class="dot" style="background: #5F9FF0" aria-hidden="true"></span>bevel.css<span class="count">3</span></a>
+<a href="project.html" class="side-link"><span class="dot" style="background: #A98BE0" aria-hidden="true"></span>dyk<span class="count">2</span></a>
+<a href="project.html" class="side-link"><span class="dot" style="background: #6CC08B" aria-hidden="true"></span>leechess<span class="count">1</span></a>
+</div>
+</nav>
+<main class="split">
+<section class="list-pane" aria-label="Nightlight tasks">
+<div class="page-title">
+<h1>Nightlight</h1>
+<span class="label">NL</span>
+<a href="edit-project.html" class="btn btn-small btn-square" aria-label="Edit project" title="Edit project"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"></path><path d="M13.5 6.5l4 4"></path></svg></a>
+<span class="meta" data-summary>7 open · 12 done</span>
+<div class="progress" aria-hidden="true"><div class="bar" data-progress-bar style="width: 63%"></div></div>
+<span class="spacer"></span>
+<div class="btn-group" role="group" aria-label="View"><a href="project.html" class="btn btn-small active" aria-current="page">List</a><a href="board.html" class="btn btn-small">Board</a><a href="notes.html" class="btn btn-small">Notes</a></div>
+</div>
+<div class="tasks">
+<h2 class="leader">Inbox <small>3</small></h2>
+<a href="project.html" class="task-row"><svg class="status" width="14" height="14" viewBox="0 0 14 14" role="img" aria-label="Inbox"><circle cx="7" cy="7" r="5.5" fill="none" stroke="#5F9FF0" stroke-width="1.6" stroke-dasharray="2 2"></circle></svg><span class="task-id">NL-17</span><span class="title">Find a source for mahjong tile art</span><span class="label label-info">Feature</span></a>
+<a href="project.html" class="task-row"><svg class="status" width="14" height="14" viewBox="0 0 14 14" role="img" aria-label="Inbox"><circle cx="7" cy="7" r="5.5" fill="none" stroke="#5F9FF0" stroke-width="1.6" stroke-dasharray="2 2"></circle></svg><span class="task-id">NL-6</span><span class="title">Mobile app, same backend</span><span class="label label-info">Feature</span></a>
+<a href="project.html" class="task-row"><svg class="status" width="14" height="14" viewBox="0 0 14 14" role="img" aria-label="Inbox"><circle cx="7" cy="7" r="5.5" fill="none" stroke="#5F9FF0" stroke-width="1.6" stroke-dasharray="2 2"></circle></svg><span class="task-id">NL-4</span><span class="title">Notifications</span><span class="label label-success">Enhancement</span></a>
+<h2 class="leader">Doing <small>1</small></h2>
+<a href="project.html" class="task-row is-selected"><svg class="status" width="14" height="14" viewBox="0 0 14 14" role="img" aria-label="Doing"><circle cx="7" cy="7" r="5.5" fill="none" stroke="#D99A22" stroke-width="1.6"></circle><path d="M7 1.5a5.5 5.5 0 0 1 0 11z" fill="#D99A22"></path></svg><span class="task-id">NL-14</span><span class="title">Shareable no-signup game link</span><span class="meta" data-progress>2 of 4</span><span class="label label-info">Feature</span></a>
+<h2 class="leader">To do <small>3</small></h2>
+<a href="project.html" class="task-row"><svg class="status" width="14" height="14" viewBox="0 0 14 14" role="img" aria-label="To do"><circle cx="7" cy="7" r="5.5" fill="none" stroke="#A89F90" stroke-width="1.6"></circle></svg><span class="task-id">NL-9</span><span class="title">Lamp logo sketches</span><svg width="13" height="13" viewBox="0 0 14 14" role="img" aria-label="Flagged"><path d="M3.5 12.5V2h7l-1.6 2.8 1.6 2.7h-7" fill="#FCD9CC" stroke="#CF6646" stroke-width="1.4" stroke-linejoin="round"></path></svg><span class="label label-info">Feature</span></a>
+<a href="project.html" class="task-row"><svg class="status" width="14" height="14" viewBox="0 0 14 14" role="img" aria-label="To do"><circle cx="7" cy="7" r="5.5" fill="none" stroke="#A89F90" stroke-width="1.6"></circle></svg><span class="task-id">NL-15</span><span class="title">Uno: stacking draw-two cards</span><span class="label label-important">Bug fix</span></a>
+<a href="project.html" class="task-row"><svg class="status" width="14" height="14" viewBox="0 0 14 14" role="img" aria-label="To do"><circle cx="7" cy="7" r="5.5" fill="none" stroke="#A89F90" stroke-width="1.6"></circle></svg><span class="task-id">NL-11</span><span class="title">Invite friends by email</span><span class="label label-info">Feature</span></a>
+</div>
+<p class="more">12 done · <a href="project.html">Show</a></p>
+</section>
+<aside class="task-panel" aria-label="Task NL-14">
+<div class="panel-top"><span class="task-id">NL-14</span><button type="button" class="btn btn-small" aria-label="Close task"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg></button></div>
+<h3 class="panel-title">Shareable no-signup game link</h3>
+<div class="panel-actions">
+<button type="button" class="btn" aria-label="Status: Doing"><svg width="13" height="13" viewBox="0 0 14 14" aria-hidden="true"><circle cx="7" cy="7" r="5.5" fill="none" stroke="#D99A22" stroke-width="1.6"></circle><path d="M7 1.5a5.5 5.5 0 0 1 0 11z" fill="#D99A22"></path></svg>Doing<svg width="9" height="9" viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true" style="opacity: 0.6"><path d="M2.5 4l2.5 2.5L7.5 4"></path></svg></button>
+<button type="button" class="btn" aria-label="Type: Feature"><svg width="13" height="13" viewBox="0 0 14 14" stroke-linejoin="round" aria-hidden="true"><path d="M1.75 7.25V2.25a.5.5 0 0 1 .5-.5h5l5 5-5.5 5.5z" fill="none" stroke="currentColor" stroke-width="1.4"></path><circle cx="4.75" cy="4.75" r="1" fill="currentColor"></circle></svg>Feature<svg width="9" height="9" viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true" style="opacity: 0.6"><path d="M2.5 4l2.5 2.5L7.5 4"></path></svg></button>
+</div>
+<p class="panel-desc">Guests join from a link, no account needed. Nothing about them is stored, and the session ends with the game.</p>
+<div class="checklist">
+<label class="checkbox"><input type="checkbox" checked>Session token per game</label>
+<label class="checkbox"><input type="checkbox" checked>Join page for guests</label>
+<label class="checkbox"><input type="checkbox">Expire the link when the game ends</label>
+<label class="checkbox"><input type="checkbox">Copy-link button in the lobby</label>
+</div>
+<div class="panel-foot">
+<span><kbd class="kbd">s</kbd> status <kbd class="kbd">t</kbd> type <kbd class="kbd">e</kbd> edit</span>
+<button type="button" class="btn btn-small">Archive</button>
+</div>
+</aside>
+</main>
+<div class="scrim" aria-hidden="true"></div>
+<div class="dialog" role="dialog" aria-modal="true" aria-labelledby="ep-title">
+<div class="dialog-head"><h3 id="ep-title">Edit project</h3><kbd class="kbd">esc</kbd></div>
+<div class="control-group">
+<label for="ep-name">Name</label>
+<input id="ep-name" type="text" class="input-block" autocomplete="off" value="Nightlight">
+</div>
+<div class="control-group">
+<label for="ep-key">Key</label>
+<div class="key-field">
+<input id="ep-key" type="text" value="NL" disabled aria-describedby="ep-key-help">
+<span class="help-block" id="ep-key-help">Locked, because Nightlight has tasks.</span>
+</div>
+</div>
+<fieldset class="control-group">
+<legend>Color</legend>
+<div class="swatches"><label class="swatch"><input type="radio" name="ep-color" class="visually-hidden" value="#E9B83A" aria-label="Amber" checked><span style="background: #E9B83A"></span></label><label class="swatch"><input type="radio" name="ep-color" class="visually-hidden" value="#F0896A" aria-label="Coral"><span style="background: #F0896A"></span></label><label class="swatch"><input type="radio" name="ep-color" class="visually-hidden" value="#E57AA8" aria-label="Pink"><span style="background: #E57AA8"></span></label><label class="swatch"><input type="radio" name="ep-color" class="visually-hidden" value="#A98BE0" aria-label="Violet"><span style="background: #A98BE0"></span></label><label class="swatch"><input type="radio" name="ep-color" class="visually-hidden" value="#5F9FF0" aria-label="Blue"><span style="background: #5F9FF0"></span></label><label class="swatch"><input type="radio" name="ep-color" class="visually-hidden" value="#4FB8B0" aria-label="Teal"><span style="background: #4FB8B0"></span></label><label class="swatch"><input type="radio" name="ep-color" class="visually-hidden" value="#6CC08B" aria-label="Green"><span style="background: #6CC08B"></span></label><label class="swatch"><input type="radio" name="ep-color" class="visually-hidden" value="#A89F90" aria-label="Stone"><span style="background: #A89F90"></span></label></div>
+</fieldset>
+<div class="dialog-foot">
+<a href="archive.html" class="btn">Archive project</a>
+<span class="spacer"></span>
+<a href="project.html" class="btn">Cancel</a>
+<button type="button" class="btn btn-primary">Save<kbd class="kbd">⌘↵</kbd></button>
+</div>
+</div>
+</div>
+</body>
+</html>

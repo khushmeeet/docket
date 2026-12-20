@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Now · Docket</title>
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="bevel-0.7.0.css">
+<link rel="stylesheet" href="docket.css">
+<script src="docket.js" defer></script>
+</head>
+<body>
+<div class="app">
+<nav class="sidebar" aria-label="Sidebar">
+<a href="now.html" class="sidebar-brand"><img src="icon.svg" width="20" height="20" alt="">Docket</a>
+<div class="sidebar-actions">
+<button type="button" class="btn btn-primary"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg>New task<kbd class="kbd">C</kbd></button>
+<a href="search.html" class="btn"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"></circle><path d="M16 16l4.5 4.5"></path></svg>Search<kbd class="kbd">/</kbd></a>
+</div>
+<div class="side-group">
+<h2>Views</h2>
+<a href="inbox.html" class="side-link">Inbox<span class="count">6</span></a>
+<a href="now.html" class="side-link" aria-current="page">Now<span class="count">5</span></a>
+<a href="archive.html" class="side-link">Archive</a>
+</div>
+<div class="side-group">
+<div class="side-head"><h2>Projects</h2><a href="new-project.html" class="btn btn-icon" aria-label="New project" title="New project"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg></a></div>
+<a href="project.html" class="side-link"><span class="dot" style="background: #E9B83A" aria-hidden="true"></span>Nightlight<span class="count">7</span></a>
+<a href="project.html" class="side-link"><span class="dot" style="background: #F0896A" aria-hidden="true"></span>hearth<span class="count">4</span></a>
+<a href="project.html" class="side-link"><span class="dot" style="background: #5F9FF0" aria-hidden="true"></span>bevel.css<span class="count">3</span></a>
+<a href="project.html" class="side-link"><span class="dot" style="background: #A98BE0" aria-hidden="true"></span>dyk<span class="count">2</span></a>
+<a href="project.html" class="side-link"><span class="dot" style="background: #6CC08B" aria-hidden="true"></span>leechess<span class="count">1</span></a>
+</div>
+</nav>
+<main class="main">
+<div class="page-title">
+<h1>Now <small>In progress or flagged, across all projects</small></h1>
+</div>
+<div class="toolbar">
+<div class="btn-group" role="group" aria-label="Show">
+<button type="button" class="btn btn-small" aria-pressed="true" data-filter="all">All</button><button type="button" class="btn btn-small" aria-pressed="false" data-filter="doing">Doing</button><button type="button" class="btn btn-small" aria-pressed="false" data-filter="flagged">Flagged</button>
+</div>
+</div>
+<section class="tasks" data-group="doing" aria-label="Doing">
+<h2 class="leader">Doing <small>3</small></h2>
+<a href="project.html" class="task-row is-selected"><svg class="status" width="14" height="14" viewBox="0 0 14 14" role="img" aria-label="Doing"><circle cx="7" cy="7" r="5.5" fill="none" stroke="#D99A22" stroke-width="1.6"></circle><path d="M7 1.5a5.5 5.5 0 0 1 0 11z" fill="#D99A22"></path></svg><span class="task-id">NL-14</span><span class="title">Shareable no-signup game link</span><span class="meta"><span class="dot" style="width: 6px; height: 6px; background: #E9B83A" aria-hidden="true"></span>Nightlight</span><span class="label label-info">Feature</span></a>
+<a href="project.html" class="task-row"><svg class="status" width="14" height="14" viewBox="0 0 14 14" role="img" aria-label="Doing"><circle cx="7" cy="7" r="5.5" fill="none" stroke="#D99A22" stroke-width="1.6"></circle><path d="M7 1.5a5.5 5.5 0 0 1 0 11z" fill="#D99A22"></path></svg><span class="task-id">HR-7</span><span class="title">Log viewer: tail and filter</span><span class="meta"><span class="dot" style="width: 6px; height: 6px; background: #F0896A" aria-hidden="true"></span>hearth</span><span class="label label-success">Enhancement</span></a>
+<a href="project.html" class="task-row"><svg class="status" width="14" height="14" viewBox="0 0 14 14" role="img" aria-label="Doing"><circle cx="7" cy="7" r="5.5" fill="none" stroke="#D99A22" stroke-width="1.6"></circle><path d="M7 1.5a5.5 5.5 0 0 1 0 11z" fill="#D99A22"></path></svg><span class="task-id">BV-5</span><span class="title">Pressed state for buttons</span><span class="meta"><span class="dot" style="width: 6px; height: 6px; background: #5F9FF0" aria-hidden="true"></span>bevel.css</span><span class="label label-success">Enhancement</span></a>
+</section>
+<section class="tasks" data-group="flagged" aria-label="Flagged">
+<h2 class="leader">Flagged <small>2</small></h2>
+<a href="project.html" class="task-row"><svg class="status" width="14" height="14" viewBox="0 0 14 14" role="img" aria-label="To do"><circle cx="7" cy="7" r="5.5" fill="none" stroke="#A89F90" stroke-width="1.6"></circle></svg><span class="task-id">NL-9</span><span class="title">Lamp logo sketches</span><span class="meta"><span class="dot" style="width: 6px; height: 6px; background: #E9B83A" aria-hidden="true"></span>Nightlight</span><span class="label label-info">Feature</span></a>
+<a href="project.html" class="task-row"><svg class="status" width="14" height="14" viewBox="0 0 14 14" role="img" aria-label="To do"><circle cx="7" cy="7" r="5.5" fill="none" stroke="#A89F90" stroke-width="1.6"></circle></svg><span class="task-id">DYK-3</span><span class="title">Import the first batch of tidbits</span><span class="meta"><span class="dot" style="width: 6px; height: 6px; background: #A98BE0" aria-hidden="true"></span>dyk</span><span class="label label-info">Feature</span></a>
+</section>
+<p class="inbox-note">6 tasks in Inbox to sort · <a href="inbox.html">Sort</a></p>
+<div class="hints">
+<span><kbd class="kbd">j</kbd> <kbd class="kbd">k</kbd> move</span>
+<span><kbd class="kbd">s</kbd> status</span>
+<span><kbd class="kbd">f</kbd> flag</span>
+<span><kbd class="kbd">c</kbd> new task</span>
+<span><kbd class="kbd">⌘K</kbd> commands</span>
+</div>
+</main>
+</div>
+</body>
+</html>

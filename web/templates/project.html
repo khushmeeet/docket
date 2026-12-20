@@ -1,0 +1,81 @@
+{{define "main"}}{{$d := .Data}}{{$p := $d.Project}}
+<main class="split">
+<section class="list-pane" aria-label="{{$p.Name}} tasks">
+<div class="page-title">
+<h1>{{$p.Name}}</h1>
+<span class="label">{{$p.Key}}</span>
+{{if $p.Archived}}
+<span class="label">Archived</span>
+<form method="post" action="/p/{{$p.Key}}/restore" class="inline-form"><input type="hidden" name="back" value="{{.URI}}"><button type="submit" class="btn btn-small">Restore</button></form>
+{{else}}
+<a href="{{withDialog .URI "edit-project"}}" class="btn btn-small btn-square" aria-label="Edit project" title="Edit project" data-open-dialog="edit-project">{{editIcon}}</a>
+{{end}}
+<span class="meta">{{$p.Open}} open · {{$p.Done}} done</span>
+<div class="progress" aria-hidden="true"><div class="bar" style="width: {{$p.Progress}}%"></div></div>
+</div>
+<div class="tasks">
+{{range $d.Groups}}
+<h2 class="leader">{{.Status.Label}} <small>{{len .Tasks}}</small></h2>
+{{range .Tasks}}{{template "row" dict "T" . "Sel" $d.Selected "Project" false}}{{end}}
+{{else}}
+<p class="more">No open tasks. Press <kbd class="kbd">c</kbd> to add one.</p>
+{{end}}
+</div>
+{{if and $p.Done (not $d.ShowDone)}}<p class="more">{{$p.Done}} done · <a href="?done=1">Show</a></p>{{end}}
+{{if $d.ShowDone}}<p class="more"><a href="/p/{{$p.Key}}">Hide done tasks</a></p>{{end}}
+<div class="hints">
+<span><kbd class="kbd">j</kbd> <kbd class="kbd">k</kbd> move</span>
+<span><kbd class="kbd">↵</kbd> open</span>
+<span><kbd class="kbd">s</kbd> status</span>
+<span><kbd class="kbd">t</kbd> type</span>
+<span><kbd class="kbd">f</kbd> flag</span>
+<span><kbd class="kbd">c</kbd> new task</span>
+</div>
+</section>
+{{with $d.Panel}}{{$t := .}}
+{{if $d.Edit}}
+<form method="post" action="/t/{{$t.Ref}}/edit" class="task-panel" aria-label="Edit task {{$t.Ref}}" data-panel data-edit data-task="{{$t.Ref}}">
+<input type="hidden" name="back" value="/p/{{$t.ProjectKey}}/{{$t.Seq}}">
+<div class="panel-top"><span class="task-id">{{$t.Ref}} · editing</span></div>
+<label for="ed-title" class="visually-hidden">Title</label>
+<input id="ed-title" name="title" type="text" class="input-block" required maxlength="200" value="{{$t.Title}}" data-autofocus>
+<label for="ed-body" class="visually-hidden">Description, in Markdown</label>
+<textarea id="ed-body" name="body" rows="8" class="input-block" placeholder="Description, in Markdown">{{$t.Body}}</textarea>
+<div class="checklist-edit" data-steps>
+{{range $t.Checklist}}<div class="step"><input type="hidden" name="step_id" value="{{.ID}}"><input type="text" name="step_text" class="input-block" aria-label="Checklist step" value="{{.Text}}" data-step></div>{{end}}
+<div class="step"><input type="hidden" name="step_id" value="0"><input type="text" name="step_text" class="input-block" aria-label="New checklist step" placeholder="Add a step" data-step></div>
+</div>
+<div class="panel-foot">
+<span><kbd class="kbd">↵</kbd> new step <kbd class="kbd">esc</kbd> save</span>
+<a href="/p/{{$t.ProjectKey}}/{{$t.Seq}}" class="btn btn-small">Cancel</a>
+<button type="submit" class="btn btn-small btn-primary">Save</button>
+</div>
+</form>
+{{else}}
+<aside class="task-panel" aria-label="Task {{$t.Ref}}" data-panel data-task="{{$t.Ref}}" data-status="{{$t.Status}}" data-type="{{$t.Type}}" data-flagged="{{$t.Flagged}}">
+<div class="panel-top"><span class="task-id">{{$t.Ref}}</span>{{if $t.Flagged}}{{flagIcon}}{{end}}{{if $t.Archived}}<span class="label">Archived</span>{{end}}<a href="/p/{{$t.ProjectKey}}" class="btn btn-small" aria-label="Close task" data-close>{{closeIcon}}</a></div>
+<h3 class="panel-title">{{$t.Title}}</h3>
+<div class="panel-actions">
+{{template "status-menu" dict "T" $t "URI" $.URI}}
+{{template "type-menu" dict "T" $t "URI" $.URI}}
+</div>
+{{if $t.Body}}<div class="panel-desc md">{{markdown $t.Body}}</div>{{else}}<p class="panel-desc muted">No description. Press <kbd class="kbd">e</kbd> to add one.</p>{{end}}
+{{if $t.Checklist}}
+<div class="checklist">
+{{range $t.Checklist}}<label class="checkbox"><input type="checkbox" data-check="{{.ID}}"{{if .Done}} checked{{end}}>{{.Text}}</label>{{end}}
+</div>
+{{end}}
+<div class="panel-foot">
+<span><kbd class="kbd">s</kbd> status <kbd class="kbd">t</kbd> type <kbd class="kbd">f</kbd> flag <kbd class="kbd">e</kbd> edit</span>
+<a href="/p/{{$t.ProjectKey}}/{{$t.Seq}}?edit=1" class="btn btn-small" data-edit-link>Edit</a>
+{{if $t.Archived}}
+<form method="post" action="/t/{{$t.Ref}}/restore" class="inline-form"><input type="hidden" name="back" value="{{$.URI}}"><button type="submit" class="btn btn-small">Restore</button></form>
+{{else}}
+<form method="post" action="/t/{{$t.Ref}}/archive" class="inline-form"><input type="hidden" name="back" value="/p/{{$t.ProjectKey}}"><button type="submit" class="btn btn-small">Archive</button></form>
+{{end}}
+</div>
+</aside>
+{{end}}
+{{end}}
+</main>
+{{end}}
