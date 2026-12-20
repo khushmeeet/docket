@@ -37,15 +37,17 @@ type SearchResult struct {
 	Archived int // archived matches that do not show, because Archived was false
 }
 
-// tsQuery makes a full-text query in which each word typed is a prefix, so results show
-// while the user types. Each word is quoted, so no character of it is an operator.
-func tsQuery(text string) string {
-	var parts []string
+// tsTerms makes a full-text query term for each word typed. Each term is a prefix, so
+// results show while the user types. Each word is quoted, so no character of it is an
+// operator. Search matches each term with both the english config (the stems of words)
+// and the simple config (the words as written), and joins the terms with AND.
+func tsTerms(text string) []string {
+	var terms []string
 	for _, w := range strings.Fields(text) {
 		w = strings.NewReplacer(`\`, `\\`, `'`, `''`).Replace(w)
-		parts = append(parts, "'"+w+"':*")
+		terms = append(terms, "'"+w+"':*")
 	}
-	return strings.Join(parts, " & ")
+	return terms
 }
 
 const (
@@ -54,8 +56,8 @@ const (
 )
 
 // Search finds tasks by the words in their titles and descriptions, with PostgreSQL
-// full-text search. A task ID, for example NL-14, also finds that task. Open tasks
-// come first, then the best matches.
+// full-text search. A task ID, for example NL-14, also finds that task, archived or
+// not. Open tasks come first, then the best matches.
 func (s *Store) Search(ctx context.Context, q SearchQuery) (SearchResult, error) {
 	var res SearchResult
 	if strings.TrimSpace(q.Text) == "" {
@@ -66,9 +68,13 @@ func (s *Store) Search(ctx context.Context, q SearchQuery) (SearchResult, error)
 		q.Limit = 200
 	}
 	// matches has each task that matches, archived or not; shown leaves out the archived
-	// ones unless the user asked for them.
+	// ones unless the user asked for them, or typed the ID of one. A word that the english
+	// config drops, for example "in", gives an empty query there; the simple one keeps it.
 	const matches = `
-WITH q AS (SELECT to_tsquery('english', $1) AS q),
+WITH q AS (
+  SELECT coalesce(tsquery_and_agg(to_tsquery('english', w) || to_tsquery('simple', w)), ''::tsquery) AS q
+  FROM unnest($1::text[]) w
+),
 m AS (
   SELECT t.id, t.title, t.body, t.status, ts_rank(t.search, q.q) AS rank,
          (p.key = $2 AND t.seq = $3) AS exact,
@@ -78,11 +84,11 @@ m AS (
     AND ($4 = '' OR ($4 = 'done') = (t.status = 'done'))
     AND ($5::bigint = 0 OR t.project_id = $5)
 ),
-shown AS (SELECT * FROM m WHERE $6 OR NOT archived)`
-	args := []any{tsQuery(q.Text), key, seq, q.Status, q.ProjectID, q.Archived}
+shown AS (SELECT * FROM m WHERE $6 OR NOT archived OR exact)`
+	args := []any{tsTerms(q.Text), key, seq, q.Status, q.ProjectID, q.Archived}
 
 	err := s.pool.QueryRow(ctx, matches+`
-SELECT (SELECT count(*) FROM shown), (SELECT count(*) FROM m WHERE archived AND NOT $6)`, args...).Scan(&res.Total, &res.Archived)
+SELECT (SELECT count(*) FROM shown), (SELECT count(*) FROM m WHERE archived AND NOT exact AND NOT $6)`, args...).Scan(&res.Total, &res.Archived)
 	if err != nil || res.Total == 0 {
 		return res, err
 	}
@@ -91,14 +97,20 @@ SELECT (SELECT count(*) FROM shown), (SELECT count(*) FROM m WHERE archived AND 
 		id             int64
 		title, snippet string
 	}
+	// The marks come from the simple config, which marks the start of a word as typed.
+	// When it marks nothing, the english one does: it marks other forms of a word, for
+	// example "category" for "categories".
 	rows, _ := s.pool.Query(ctx, matches+`,
 top AS (SELECT * FROM shown ORDER BY exact DESC, status = 'done', rank DESC, id DESC LIMIT $7)
-SELECT top.id, ts_headline('english', top.title, q.q, $8),
-       CASE WHEN top.exact OR to_tsvector('english', top.title) @@ q.q THEN ''
-            ELSE ts_headline('english', top.body, q.q, $9) END
+SELECT top.id,
+       CASE WHEN strpos(ts.t, $10) > 0 THEN ts.t ELSE ts_headline('english', top.title, q.q, $8) END,
+       CASE WHEN top.exact OR (to_tsvector('english', top.title) || to_tsvector('simple', top.title)) @@ q.q THEN ''
+            ELSE (SELECT CASE WHEN strpos(bs.t, $10) > 0 THEN bs.t ELSE ts_headline('english', top.body, q.q, $9) END
+                  FROM (SELECT ts_headline('simple', top.body, q.q, $9) AS t) bs) END
 FROM top CROSS JOIN q
+CROSS JOIN LATERAL (SELECT ts_headline('simple', top.title, q.q, $8) AS t) ts
 ORDER BY top.exact DESC, top.status = 'done', top.rank DESC, top.id DESC`,
-		append(args, q.Limit, titleMarks, snippetMarks)...)
+		append(args, q.Limit, titleMarks, snippetMarks, MarkStart)...)
 	found, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (marks, error) {
 		var m marks
 		err := row.Scan(&m.id, &m.title, &m.snippet)

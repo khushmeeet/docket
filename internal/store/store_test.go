@@ -591,6 +591,33 @@ func TestSearch(t *testing.T) {
 	if got := refs(r); len(got) == 0 || got[0] != drop.Ref() {
 		t.Errorf("nl-2: got %v", got)
 	}
+	// The ID of an archived task finds it also without Archived, and it is not counted
+	// as hidden.
+	r, _ = s.Search(ctx, SearchQuery{Text: "NL-3"})
+	if got := refs(r); !slices.Equal(got, []string{chat.Ref()}) || r.Total != 1 || r.Archived != 0 {
+		t.Errorf("nl-3, archived: got %v, total %d, archived %d", got, r.Total, r.Archived)
+	}
+
+	// Each word matches the start of a word as typed: also a word that the english
+	// config drops ("in"), and a prefix longer than the stem ("taili" of "tailing").
+	tail := mustTask(t, s, nl, "Fix log tailing")
+	invite := mustTask(t, s, nl, "Invite friends")
+	sortBy := mustTask(t, s, nl, "Sort by category")
+	for _, c := range []struct{ text, ref, title string }{
+		{"in", invite.Ref(), MarkStart + "Invite" + MarkEnd + " friends"},
+		{"taili", tail.Ref(), "Fix log " + MarkStart + "tailing" + MarkEnd},
+		{"log tailin", tail.Ref(), "Fix " + MarkStart + "log" + MarkEnd + " " + MarkStart + "tailing" + MarkEnd},
+		// Another form of the word matches through its stem, and is marked.
+		{"categories", sortBy.Ref(), "Sort by " + MarkStart + "category" + MarkEnd},
+	} {
+		r, err := s.Search(ctx, SearchQuery{Text: c.text})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := refs(r); !slices.Equal(got, []string{c.ref}) || r.Hits[0].Title != c.title {
+			t.Errorf("%q: got %v %+v", c.text, got, r.Hits)
+		}
+	}
 
 	// Characters that are operators in a tsquery are only text.
 	for _, text := range []string{`'`, `\`, `a'b`, `:*`, `& | ! ( )`, `<->`, `"guest`, `guest:*A`, `the`, `''''`, `\'`} {

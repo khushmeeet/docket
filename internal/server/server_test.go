@@ -515,7 +515,6 @@ func TestSearchPage(t *testing.T) {
 	}
 
 	_, body = get(t, ts, "/search?q=gue&archived=1")
-	_, body = get(t, ts, "/search?q=gue&archived=1")
 	wantContains(t, body, "4 tasks", "HR-2", `<span class="label">Archived</span>`, "1 from the archive")
 	post(t, ts, "/t/NL-2/status", url.Values{"status": {"done"}})
 	_, body = get(t, ts, "/search?q=gue&status=done")
@@ -530,6 +529,9 @@ func TestSearchPage(t *testing.T) {
 	}
 	_, body = get(t, ts, "/search?q=zzz")
 	wantContains(t, body, "No task matches.")
+	// A short common word matches, and is marked, as typed.
+	_, body = get(t, ts, "/search?q=in")
+	wantContains(t, body, "1 task<", `&lt;/b&gt; <mark>in</mark> the lobby`)
 
 	// Go to in the palette: the matching tasks, in one project when the line has a key.
 	_, body = get(t, ts, "/goto?q=gue")
@@ -541,6 +543,9 @@ func TestSearchPage(t *testing.T) {
 	if strings.Contains(body, "NL-") || !strings.Contains(body, "HR-1") {
 		t.Errorf("goto in HR: %s", body)
 	}
+	// The ID of an archived task finds it.
+	_, body = get(t, ts, "/goto?q=hr-2")
+	wantContains(t, body, `data-href="/p/HR/2"`)
 	code, body = get(t, ts, "/goto?q=gue&project=ZZ")
 	if code != 200 || strings.TrimSpace(body) != "" {
 		t.Errorf("goto in a missing project: %d %q", code, body)

@@ -26,8 +26,9 @@ adds the Notes page at `/p/KEY/notes`: one Markdown page for each project, where
 ## Search
 
 - `/` or the Search button opens `/search`. Results show while you type: each word
-  matches the start of a word in a title or description (PostgreSQL full-text search, so
-  `guests` also finds `guest`). A task ID such as `NL-14` finds that task.
+  matches the start of a word in a title or description, as typed (`in` finds
+  `invite`). PostgreSQL full-text search also matches other forms of a word: `guests`
+  finds `guest`. A task ID such as `NL-14` finds that task, also when it is archived.
 - Results are in groups by project, in sidebar order, open tasks first. A title match is
   marked; a match only in the description shows those words below the title.
 - All / Open / Done filter by status. Archived tasks, and the tasks of archived projects,
@@ -47,7 +48,8 @@ adds the Notes page at `/p/KEY/notes`: one Markdown page for each project, where
 - **Go to** finds views, projects (also archived ones) and tasks; there is also a search
   for the words. **Commands**: New project, and on a project screen Archive project.
 - `↑` `↓` choose, `Enter` runs, `Esc` closes. `Enter` goes to the task when the line is a
-  task ID; it makes the task when the line has a key, a tag or `!now`; otherwise it runs
+  task ID, also before the list shows the task (with no such task, it searches); it
+  makes the task when the line has a key, a tag or `!now`; otherwise it runs
   the first view, project or command whose name matches, or else makes the task. A
   command runs only by its own name: `nl` goes to Nightlight, never archives it.
 

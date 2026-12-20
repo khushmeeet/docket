@@ -657,30 +657,38 @@
     searchTimer = setTimeout(runSearch, 120);
   }
 
+  // runSearch gives true when it put the results for the text in the box on the page,
+  // and false when it failed or a later search or page swap made it old.
   async function runSearch() {
     clearTimeout(searchTimer);
     const form = $('[data-search-form]');
-    if (!form) return;
+    if (!form) return false;
     const params = new URLSearchParams(new FormData(form));
     if (!params.get('q')?.trim()) params.delete('q');
-    const url = `/search${params.size ? `?${params}` : ''}`;
+    const qs = params.toString();
+    const url = qs ? `/search?${qs}` : '/search';
     const n = ++searchSeq;
     let res;
     try {
       res = await fetch(url, { credentials: 'same-origin', headers: { Accept: 'text/html' } });
     } catch {
-      return;
+      if (n === searchSeq) toast('Docket cannot reach the server.');
+      return false;
     }
-    if (!res.ok) return;
+    if (!res.ok) {
+      if (n === searchSeq) toast('Something went wrong. The search did not run.');
+      return false;
+    }
     const doc = new DOMParser().parseFromString(await res.text(), 'text/html');
     const fresh = $('[data-search-results]', doc);
     const old = $('[data-search-results]');
-    if (n !== searchSeq || !fresh || !old) return;
+    if (n !== searchSeq || !fresh || !old) return false;
     old.replaceWith(fresh);
     searchStale = false;
     document.title = doc.title;
     history.replaceState(null, '', url);
     if (rows().length) select(rows()[0], false);
+    return true;
   }
 
   const SEARCH_FROM = 'docket:search-from';
@@ -714,12 +722,14 @@
         move(-1);
         break;
       case 'Enter': {
-        // The results may be older than the text: then they come up to date first.
+        // The results may be older than the text: then they come up to date first. Only
+        // results for the text open: not old ones, when the search failed or a later
+        // one took its place.
         const open = () => {
           const row = selectedRow();
           if (row && $('[data-search-input]') === e.target) visit(rowLink(row).href);
         };
-        if (searchStale) runSearch().then(open);
+        if (searchStale) runSearch().then((fresh) => { if (fresh) open(); });
         else open();
         break;
       }
@@ -762,6 +772,8 @@
   // pal is the open palette: its elements, the option that Enter runs, and the tasks for
   // Go to that came from the server for the text in the box.
   let pal = null;
+  // The hint that the server put in each palette, before an error took its place.
+  const paletteHints = new WeakMap();
 
   function openPalette(text = '', error = '') {
     closeMenu();
@@ -769,17 +781,20 @@
     const d = $('[data-palette]');
     if (!d) return;
     const hint = $('[data-palette-hint]', d);
+    if (!paletteHints.has(hint)) paletteHints.set(hint, hint.innerHTML);
+    hint.innerHTML = paletteHints.get(hint);
+    hint.classList.remove('is-error');
     pal = {
       d,
       input: $('[data-palette-input]', d),
       list: $('[data-palette-list]', d),
       hint,
-      hintHTML: hint.innerHTML,
       items: $('template[data-palette-items]', d).content,
       active: null,
       picked: false, // the user chose the active option with the arrows or the pointer
       tasks: [],
       tasksFor: null,
+      tasksDone: false, // the server answered for tasksFor
       timer: null,
     };
     pal.input.value = text;
@@ -830,6 +845,20 @@
     return o;
   }
 
+  // refOption goes to a task by its ID, for example NL-14, before the server's answer
+  // for Go to comes. The server's option for the task takes its place, with the same id.
+  function refOption(key, seq) {
+    const o = el('div', 'opt');
+    o.setAttribute('role', 'option');
+    o.dataset.id = `task:${key}-${seq}`;
+    o.dataset.href = `/p/${key}/${seq}`;
+    o.append(el('span', 'task-id', `${key}-${seq}`), el('span', 'grow', 'Go to the task'));
+    return o;
+  }
+
+  // The form of a task ID, as store.ParseRef reads it.
+  const REF = /^([A-Za-z][A-Za-z0-9]{1,3})-([1-9][0-9]{0,8})$/;
+
   function searchOption(text) {
     const o = el('div', 'opt');
     o.setAttribute('role', 'option');
@@ -846,6 +875,7 @@
     if (pal.tasksFor === id) return;
     const p = pal;
     p.tasksFor = id;
+    p.tasksDone = false;
     p.tasks = [];
     clearTimeout(p.timer);
     if (!words) return;
@@ -859,6 +889,7 @@
         tpl.innerHTML = await res.text();
         if (pal !== p || p.tasksFor !== id) return;
         p.tasks = $$('.opt', tpl.content);
+        p.tasksDone = true;
         renderPalette();
       } catch {
         // No tasks for Go to; the rest of the palette still works.
@@ -889,20 +920,30 @@
     const places = all.filter((o) => o.dataset.group === 'goto' && o !== keyProject &&
       (words.length ? matches(o) : !o.hasAttribute('data-archived')));
     const create = [newTask, ...commands].filter(Boolean);
+    // A line that is a task ID goes to the task also before the server answers, so a
+    // quick Enter does not make a task named after the ID. When the answer has no such
+    // task, the ID is not there.
+    const ref = REF.exec(text);
+    const refKey = ref && projectFor(ref[1].toUpperCase()) ? ref[1].toUpperCase() : '';
+    let byID = pal.tasks.find((o) => o.dataset.id === `task:${text.toUpperCase()}`);
+    const waiting = refKey && !byID && !pal.tasksDone ? refOption(refKey, ref[2]) : null;
+    byID = byID || waiting;
     // The search is for the words of the title, without the key and the tags.
-    const goTo = [keyProject, ...places, ...pal.tasks, q.title ? searchOption(q.title) : null].filter(Boolean);
+    const search = q.title ? searchOption(q.title) : null;
+    const goTo = [keyProject, ...places, waiting, ...pal.tasks, search].filter(Boolean);
 
-    // Enter goes to the task when the line is its ID, for example nl-14. It runs the new
-    // task when the line asks for one with a key, a tag or !now; otherwise the first
-    // view, project or command whose name matches, or else the new task.
+    // Enter goes to the task when the line is its ID, for example nl-14; with no such
+    // task, it searches. It runs the new task when the line asks for one with a key, a
+    // tag or !now; otherwise the first view, project or command whose name matches, or
+    // else the new task.
     const ids = [...create, ...goTo].map((o) => o.dataset.id);
     if (!pal.picked || !ids.includes(pal.active)) {
       pal.picked = false;
       // A place comes before a command, so a name never runs a command by chance:
       // "nl" goes to Nightlight, and only "archive" picks Archive project.
       const named = words.length ? [keyProject, ...places, ...commands].find(Boolean) : null;
-      const byID = pal.tasks.find((o) => o.dataset.id === `task:${text.toUpperCase()}`);
-      const first = byID || ((q.key || q.type || q.flag) && newTask ? newTask : named || newTask || create[0] || goTo[0]);
+      const first = byID || (ref && search) ||
+        ((q.key || q.type || q.flag) && newTask ? newTask : named || newTask || create[0] || goTo[0]);
       pal.active = first?.dataset.id ?? null;
     }
 
@@ -969,7 +1010,7 @@
 
   function paletteChanged() {
     pal.picked = false;
-    pal.hint.innerHTML = pal.hintHTML;
+    pal.hint.innerHTML = paletteHints.get(pal.hint);
     pal.hint.classList.remove('is-error');
     renderPalette();
   }
@@ -1037,10 +1078,12 @@
       return;
     }
     const dialog = $('dialog[open]');
-    // ⌘K opens the command palette, also from a text box, but not over a dialog or an
-    // edit mode, whose typed text a command would lose.
+    // ⌘K opens the command palette, also from a text box, but not over a dialog or in
+    // an edit mode, whose typed text a command would lose. The edit mode can be open
+    // with the focus outside it, for example after a click on the page.
+    const editing = Boolean($('[data-edit]'));
     if ((e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'k') {
-      if (dialog || e.target.closest?.('[data-edit]')) return;
+      if (dialog || editing) return;
       e.preventDefault();
       openPalette();
       return;
@@ -1122,10 +1165,12 @@
         break;
       }
       case 'c':
+        if (editing) return;
         openPalette();
         break;
       case '/': {
         // Search. On the Search screen, / goes back to the search box.
+        if (editing) return;
         const box = $('[data-search-input]');
         if (box) {
           box.focus();
