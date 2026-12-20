@@ -1,0 +1,72 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+
+    # The store and server tests need a real PostgreSQL that they can wipe.
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: postgres
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+        ports:
+          - 5432:5432
+
+    env:
+      DOCKET_TEST_DATABASE_URL: postgres://postgres:postgres@localhost:5432/postgres?sslmode=disable
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+
+      - name: gofmt
+        run: |
+          unformatted=$(gofmt -l .)
+          if [ -n "$unformatted" ]; then
+            echo "These files need gofmt:"
+            echo "$unformatted"
+            exit 1
+          fi
+
+      - name: go vet
+        run: go vet ./...
+
+      - name: Check docket.js syntax
+        run: node --check web/static/docket.js
+
+      # -p 1: both test packages wipe the same database, so they must not run at once.
+      - name: go test
+        shell: bash
+        run: go test -p 1 -count=1 -race -v ./... 2>&1 | tee test.log
+
+      # A test that skips still reports ok, so a missing database would look like a pass.
+      - name: No skipped tests
+        run: |
+          if grep -- '--- SKIP' test.log; then
+            echo "Tests were skipped. Is DOCKET_TEST_DATABASE_URL set and the database up?"
+            exit 1
+          fi
+
+      - name: Build
+        run: go build ./cmd/docket
