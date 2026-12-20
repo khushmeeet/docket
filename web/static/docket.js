@@ -123,6 +123,7 @@
     });
 
     applyFilter();
+    reapplyMoves();
 
     if (!selectedRow() && prev) {
       const list = rows();
@@ -369,13 +370,38 @@
 
   // ---------- Board ----------
 
+  // Card moves that the server does not have yet: task ID → { status, n }. A page swap
+  // from an earlier change shows a card where the server has it, so init moves these
+  // cards back to where the user put them, and the next h or l starts from there.
+  const pendingMoves = new Map();
+  let moveCount = 0;
+
   // placeCard moves a card to a column at once, then saves its new status. The page
   // that the server sends back puts it in its exact place. The status to send is
   // checked when the post's turn comes, so a card that is already there is not sent again.
   function placeCard(card, col) {
+    if (!showCard(card, col)) return;
+    select(card);
+    const ref = card.dataset.task;
+    const status = col.dataset.col;
+    const n = ++moveCount;
+    pendingMoves.set(ref, { status, n });
+    post(`/t/${ref}/status`, () => (liveTask(ref)?.dataset.status === status ? null : { status })).then(() => {
+      if (pendingMoves.get(ref)?.n !== n) return; // a later move of this card is still to come
+      pendingMoves.delete(ref);
+      // The last move was not saved, for example because the server could not be reached:
+      // put the card back in the column of the status that it still has.
+      const live = liveTask(ref);
+      const saved = live && $(`[data-col="${CSS.escape(live.dataset.status)}"]`);
+      if (saved) showCard(live, saved);
+    });
+  }
+
+  // showCard puts a card in a column on the page only. It gives false if the card is there already.
+  function showCard(card, col) {
     const from = card.closest('[data-col]');
     const status = col.dataset.col;
-    if (from === col) return;
+    if (from === col) return false;
     const cards = $('.col-cards', col);
     // Done shows the most recently done task first; the other columns the newest task first.
     const seq = (c) => Number(c.dataset.task.split('-').pop());
@@ -384,9 +410,16 @@
     card.classList.toggle('is-done', status === 'done');
     if (from) bumpCount(from, -1);
     bumpCount(col, 1);
-    select(card);
-    const ref = card.dataset.task;
-    post(`/t/${ref}/status`, () => (liveTask(ref)?.dataset.status === status ? null : { status }));
+    return true;
+  }
+
+  // reapplyMoves shows the moves that are not saved yet on a page that the server just sent.
+  function reapplyMoves() {
+    pendingMoves.forEach(({ status }, ref) => {
+      const card = $(`.card[data-task="${CSS.escape(ref)}"]`);
+      const col = $(`[data-col="${CSS.escape(status)}"]`);
+      if (card && col) showCard(card, col);
+    });
   }
 
   function bumpCount(col, n) {
