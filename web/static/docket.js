@@ -5,8 +5,10 @@
 // back. Without this file, Docket still works with links and forms. With it:
 // - links and forms go through fetch, and the new page replaces the old <body>, so
 //   the page does not flash and the selected row stays where it was;
-// - the keys in the spec work: j k Enter s t f e c r v h l Esc, and the edit-mode keys;
-// - on the board, a card can be dragged to another column.
+// - the keys in the spec work: j k Enter s t f e c r v h l Esc ⌘Enter, and the edit-mode keys;
+// - on the board, a card can be dragged to another column;
+// - on the Notes page, ⌘Enter makes a task from the selected line, or in edit mode
+//   from the line with the cursor.
 
 (() => {
   'use strict';
@@ -56,6 +58,18 @@
     if (res.status === 404 && method !== 'GET') {
       await load(location.href, { push: false });
       toast('That is gone, perhaps changed in another tab. The page now shows the latest.');
+      return;
+    }
+    // The notes changed after this page loaded. In edit mode the typed text stays, so the
+    // user can copy it; otherwise the page shows the latest notes.
+    if (res.status === 409 && method !== 'GET') {
+      const text = (await res.text()).trim();
+      if ($('[data-edit]')) {
+        toast(`${text} Copy your text, then reload the page to see the latest.`, 12000);
+        return;
+      }
+      await load(location.href, { push: false });
+      toast(`${text} The page now shows the latest.`);
       return;
     }
     if (!res.ok && res.status !== 404) {
@@ -109,13 +123,13 @@
   // type and flag, or null if the page no longer shows it.
   const liveTask = (ref) => $(`[data-task="${CSS.escape(ref)}"][data-status]`);
 
-  function toast(text) {
+  function toast(text, ms = 5000) {
     const el = $('[data-toast]');
     if (!el) return;
     el.textContent = text;
     el.hidden = false;
     clearTimeout(toast.timer);
-    toast.timer = setTimeout(() => { el.hidden = true; }, 5000);
+    toast.timer = setTimeout(() => { el.hidden = true; }, ms);
   }
 
   // init runs after the first load and after each swap.
@@ -142,6 +156,7 @@
       field.focus();
       field.setSelectionRange(field.value.length, field.value.length);
     }
+    initNotes();
 
     $$('[data-key-input]').forEach((input) => {
       input.dataset.edited = String(input.value !== '');
@@ -153,7 +168,7 @@
 
   const rows = () => $$('[data-row]').filter((r) => r.offsetParent !== null);
   const selectedRow = () => $('[data-row].is-selected');
-  const rowId = (row) => row.dataset.task || row.dataset.project;
+  const rowId = (row) => row.dataset.task || row.dataset.project || row.dataset.line;
   const panel = () => $('[data-panel]');
 
   function select(row, scroll = true) {
@@ -488,6 +503,86 @@
     unmarkColumns(null);
   });
 
+  // ---------- Notes ----------
+
+  // The line of the source that a page swap puts the cursor or the selection on: set by
+  // e (the selected line), by Esc and ⌘Enter in edit mode (the line with the cursor).
+  // made is true when ⌘Enter asked for a task from it.
+  let noteCaret = null;
+
+  // The note line that contains source line n.
+  const noteLineAt = (n) => $$('.note-line[data-line]').find((l) => Number(l.dataset.line) <= n && n <= Number(l.dataset.last));
+
+  // initNotes runs after each swap: it puts the cursor or the selection back on its line.
+  function initNotes() {
+    const caret = noteCaret;
+    noteCaret = null;
+    if (!caret) return;
+    const box = $('[data-notes-edit] textarea');
+    if (!box) {
+      const line = noteLineAt(caret.line);
+      if (line) select(line);
+      return;
+    }
+    const lines = box.value.split('\n');
+    const end = lines.slice(0, caret.line).join('\n').length;
+    box.focus();
+    box.setSelectionRange(end, end);
+    // The box grows with its text, so the page scrolls to the line.
+    const height = parseFloat(getComputedStyle(box).lineHeight) || 20;
+    const y = box.getBoundingClientRect().top + window.scrollY + (caret.line - 1) * height;
+    if (y < window.scrollY || y > window.scrollY + window.innerHeight - 3 * height) window.scrollTo(0, Math.max(0, y - window.innerHeight / 3));
+    if (caret.made) {
+      // The task ID is at the end of the paragraph that holds the line.
+      for (let i = caret.line - 1; i < lines.length && lines[i].trim() !== ''; i++) {
+        const m = lines[i].match(/\[([A-Z][A-Z0-9]{1,3}-[0-9]+)\]\s*$/);
+        if (m) {
+          toast(`Made ${m[1]}. It is in Inbox.`);
+          break;
+        }
+      }
+    }
+  }
+
+  // makeTask makes a task from a line of the notes. The line and the notes' version are
+  // read when the post's turn comes, so a line that has its task by then is not sent again.
+  function makeTask(line) {
+    const form = $('#note-make');
+    if (!form || !line) return;
+    const n = line.dataset.line;
+    let sent = false;
+    post(form.getAttribute('action'), () => {
+      const live = $(`.note-line[data-line="${CSS.escape(n)}"]`);
+      if (!live || live.dataset.ref) return null;
+      sent = true;
+      return { line: n, version: $('[data-notes-version]').value };
+    }).then(() => {
+      const live = $(`.note-line[data-line="${CSS.escape(n)}"]`);
+      if (sent && live?.dataset.ref) toast(`Made ${live.dataset.ref}. It is in Inbox.`);
+    });
+  }
+
+  // The line of a text box that has the cursor, counted from 1.
+  const caretLine = (box) => box.value.slice(0, box.selectionStart).split('\n').length;
+
+  function notesKey(e, form) {
+    const mod = e.metaKey || e.ctrlKey;
+    const box = $('textarea', form);
+    if (mod && e.key === 'Enter') {
+      e.preventDefault();
+      const field = $('[data-make-line]', form);
+      noteCaret = { line: caretLine(box), made: true };
+      field.value = String(noteCaret.line);
+      form.requestSubmit();
+      // The form data is taken; a refused task must not come back with the next Esc.
+      field.value = '';
+    } else if (e.key === 'Escape') {
+      e.preventDefault();
+      noteCaret = { line: caretLine(box) };
+      form.requestSubmit();
+    }
+  }
+
   // ---------- Keyboard ----------
 
   const isTyping = (el) => el.matches?.('input, textarea, select, [contenteditable]') ?? false;
@@ -509,7 +604,16 @@
     }
     const edit = e.target.closest?.('[data-edit]');
     if (edit) {
-      editKey(e, edit);
+      if (edit.matches('[data-notes-edit]')) notesKey(e, edit);
+      else editKey(e, edit);
+      return;
+    }
+    // ⌘Enter on the Notes page makes a task from the selected line.
+    if ((e.metaKey || e.ctrlKey) && e.key === 'Enter' && !isTyping(e.target)) {
+      const line = selectedRow();
+      if (!line?.matches('.note-line')) return;
+      e.preventDefault();
+      makeTask(line);
       return;
     }
     if (isTyping(e.target) || e.metaKey || e.ctrlKey || e.altKey) return;
@@ -556,6 +660,9 @@
       case 'e': {
         const link = $('[data-edit-link]');
         if (!link) return;
+        // On the Notes page, the cursor goes to the end of the selected line.
+        const line = selectedRow();
+        if (line?.matches('.note-line')) noteCaret = { line: Number(line.dataset.last) };
         visit(link.href);
         break;
       }
@@ -567,7 +674,7 @@
         if (!moveCard(e.key === 'h' ? -1 : 1)) return;
         break;
       case 'v': {
-        // The next project view: list, board, and back to the list.
+        // The next project view: list, board, notes, and back to the list.
         const views = $$('[data-view]');
         if (!views.length) return;
         const i = views.findIndex((a) => a.getAttribute('aria-current') === 'page');
@@ -618,6 +725,14 @@
     if (opener) {
       e.preventDefault();
       openDialog(opener.dataset.openDialog);
+      return;
+    }
+    const make = e.target.closest('[data-make]');
+    if (make) {
+      e.preventDefault();
+      const line = make.closest('.note-line');
+      select(line, false);
+      makeTask(line);
       return;
     }
     const row = e.target.closest('[data-row]');

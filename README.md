@@ -3,11 +3,25 @@
 A personal task manager: the work of all your projects in one place. One Go binary
 and PostgreSQL. The product spec is in `Docket product spec.md`.
 
-This is step 2 of the release plan. Step 1 (Core) gave projects, tasks, statuses, types,
+This is step 3 of the release plan. Step 1 (Core) gave projects, tasks, statuses, types,
 the sidebar, Now, Inbox, the project list, the task panel, the archive, new and edit
-project, and the keyboard shortcuts. Step 2 adds the board: four columns by status at
-`/p/KEY/board`, cards that drag to a different column, and the `h` and `l` keys. Notes,
-search and the command palette come in steps 3 and 4.
+project, and the keyboard shortcuts. Step 2 gave the board: four columns by status at
+`/p/KEY/board`, cards that drag to a different column, and the `h` and `l` keys. Step 3
+adds the Notes page at `/p/KEY/notes`: one Markdown page for each project, where
+`⌘Enter` makes a task from a line. Search and the command palette come in step 4.
+
+## Notes
+
+- Each paragraph and list item is a line that can become a task. Headings, code and
+  tables cannot.
+- A new task goes into Inbox with the line's text as its title. `#bug` (or `#bugfix`),
+  `#enhancement` and `#feature` set the type and leave the line. Docket writes the task
+  ID at the end of the line, for example `[NL-11]`, which shows as a chip with the task's
+  status. The line is grey when the task is done.
+- In edit mode, `⌘Enter` saves the text and makes a task from the line with the cursor.
+- A change carries the version of the notes that the page showed. If the notes changed
+  since, in another tab for example, Docket refuses it rather than overwrite them.
+- A new project opens on its Notes page.
 
 ## Run
 
@@ -56,19 +70,21 @@ The templates, CSS, JavaScript and icon are embedded, so the binary is the only 
 | `Enter` | Open the selected task |
 | `s` / `t` | Status / type menu for the selected task; pick with the number keys |
 | `f` | Set or remove the flag |
-| `e` | Edit the open task. In edit mode, `Enter` adds a step, `Backspace` in an empty step removes it, `Esc` saves |
+| `e` | Edit the open task, or the notes. In a task's edit mode, `Enter` adds a step, `Backspace` in an empty step removes it, `Esc` saves |
 | `c` | New task |
 | `h` / `l` | Move the selected card one column to the left / right (Board) |
-| `v` | Next project view: list, board |
+| `⌘Enter` | Make a task from the selected line, or in edit mode the line with the cursor (Notes) |
+| `v` | Next project view: list, board, notes |
 | `r` | Restore the selected item (Archive) |
 | `Esc` | Close the task panel, or a dialog |
-| `⌘Enter` | Submit a dialog |
+| `⌘Enter` | Submit a dialog, or save the open task in edit mode |
 
 ## Layout
 
 ```
 cmd/docket/          main: flags, migrations, HTTP server
-internal/store/      PostgreSQL: schema (migrations/), projects, tasks, export
+internal/notes/      Notes Markdown: the lines that can become tasks, and the rewrite of a line
+internal/store/      PostgreSQL: schema (migrations/), projects, tasks, notes, export
 internal/server/     routes, page handlers, form actions, template helpers
 web/templates/       html/template pages; layout.html and parts.html are shared
 web/static/          bevel-0.7.0.css, docket.css, docket.js, icon.svg
@@ -77,7 +93,7 @@ docket-reference/    static reference screens from the design canvas
 
 Every change is a plain form post that redirects back, so Docket works without
 JavaScript. `docket.js` sends the same forms with `fetch`, swaps in the new page,
-and adds the keyboard shortcuts and the drag on the board.
+and adds the keyboard shortcuts, the drag on the board, and line selection on the notes.
 
 ## Tests
 

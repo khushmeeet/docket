@@ -133,35 +133,43 @@ func checkTitle(title string) (string, error) {
 // CreateTask adds a task to the Inbox of a project. The task gets the next number of
 // the project in the same statement that increases it, so two tasks cannot get one number.
 func (s *Store) CreateTask(ctx context.Context, projectID int64, title string, typ Type) (Task, error) {
-	title, err := checkTitle(title)
-	if err != nil {
-		return Task{}, err
-	}
-	if typ == "" {
-		typ = TypeFeature
-	}
-	if !typ.Valid() {
-		return Task{}, invalid("type", "Pick a type.")
-	}
-	var key string
-	var seq int
-	err = pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
-		err := tx.QueryRow(ctx, `UPDATE projects SET next_seq = next_seq + 1
-			WHERE id = $1 AND archived_at IS NULL RETURNING next_seq - 1, key`, projectID).Scan(&seq, &key)
-		if errors.Is(err, pgx.ErrNoRows) {
-			return invalid("project", "Pick a project that is not archived.")
-		}
-		if err != nil {
-			return err
-		}
-		_, err = tx.Exec(ctx, `INSERT INTO tasks (project_id, seq, title, type) VALUES ($1, $2, $3, $4::task_type)`,
-			projectID, seq, title, string(typ))
+	var ref string
+	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
+		var err error
+		ref, err = insertTask(ctx, tx, projectID, title, typ)
 		return err
 	})
 	if err != nil {
 		return Task{}, err
 	}
-	return s.GetTask(ctx, Task{ProjectKey: key, Seq: seq}.Ref())
+	return s.GetTask(ctx, ref)
+}
+
+// insertTask adds a task to the Inbox of a project in tx, and gives its ID.
+func insertTask(ctx context.Context, tx pgx.Tx, projectID int64, title string, typ Type) (string, error) {
+	title, err := checkTitle(title)
+	if err != nil {
+		return "", err
+	}
+	if typ == "" {
+		typ = TypeFeature
+	}
+	if !typ.Valid() {
+		return "", invalid("type", "Pick a type.")
+	}
+	var key string
+	var seq int
+	err = tx.QueryRow(ctx, `UPDATE projects SET next_seq = next_seq + 1
+		WHERE id = $1 AND archived_at IS NULL RETURNING next_seq - 1, key`, projectID).Scan(&seq, &key)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return "", invalid("project", "Pick a project that is not archived.")
+	}
+	if err != nil {
+		return "", err
+	}
+	_, err = tx.Exec(ctx, `INSERT INTO tasks (project_id, seq, title, type) VALUES ($1, $2, $3, $4::task_type)`,
+		projectID, seq, title, string(typ))
+	return Task{ProjectKey: key, Seq: seq}.Ref(), err
 }
 
 // exec runs a change to one task and gives ErrNotFound if there is no such task.

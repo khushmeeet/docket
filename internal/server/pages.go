@@ -3,11 +3,13 @@ package server
 import (
 	"encoding/json"
 	"errors"
+	"html/template"
 	"net/http"
 	"strconv"
 	"strings"
 	"time"
 
+	"github.com/khushmeeet/docket/internal/notes"
 	"github.com/khushmeeet/docket/internal/store"
 )
 
@@ -113,7 +115,7 @@ type projectData struct {
 // projectHeader is the head of the project screens: the name, the counts, and the view switch.
 type projectHeader struct {
 	Project store.Project
-	View    string // list or board
+	View    string // list, board or notes
 }
 
 // projectPageFor finds the project of a project screen and gives its page. It answers
@@ -255,6 +257,54 @@ func (s *Server) boardPage(w http.ResponseWriter, r *http.Request) {
 	}
 	p.Data = d
 	s.render(w, http.StatusOK, "board", p)
+}
+
+type notesData struct {
+	Head     projectHeader
+	HTML     template.HTML // the notes as formatted text
+	Body     string        // the Markdown, for edit mode
+	Version  int64         // sent back with a change, so a change from an old page is refused
+	Edit     bool
+	Editable bool // the project is not archived
+	Rows     int  // the height of the text box in edit mode
+}
+
+// notesPage shows the Notes page of a project as formatted text, or with ?edit=1 its
+// Markdown in a text box. An archived project's notes can be read, not changed.
+func (s *Server) notesPage(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	project, p, ok := s.projectPageFor(w, r)
+	if !ok {
+		return
+	}
+	p.Title = project.Name + " notes"
+	n, err := s.store.Notes(ctx, project.ID)
+	if err != nil {
+		s.serverError(w, r, err)
+		return
+	}
+	d := notesData{
+		Head: projectHeader{Project: project, View: "notes"},
+		Body: n.Body, Version: n.Version(), Editable: !project.Archived(),
+	}
+	d.Edit = d.Editable && r.URL.Query().Get("edit") == "1"
+	if d.Edit {
+		d.Rows = max(16, strings.Count(n.Body, "\n")+4)
+	} else if n.Body != "" {
+		src := []byte(n.Body)
+		root := notes.Parse(src)
+		refs, err := s.store.NoteRefs(ctx, notes.Refs(root))
+		if err != nil {
+			s.serverError(w, r, err)
+			return
+		}
+		if d.HTML, err = renderNotes(src, root, refs, d.Editable); err != nil {
+			s.serverError(w, r, err)
+			return
+		}
+	}
+	p.Data = d
+	s.render(w, http.StatusOK, "notes", p)
 }
 
 // export gives all data as one JSON file.

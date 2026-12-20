@@ -8,6 +8,7 @@ import (
 	"net/http/httptest"
 	"net/url"
 	"os"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -111,7 +112,7 @@ func TestProjectsAndTasks(t *testing.T) {
 	ts := testServer(t)
 
 	code, loc := post(t, ts, "/projects", url.Values{"name": {"Nightlight"}, "key": {"nl"}, "color": {"#E9B83A"}, "back": {"/"}})
-	wantRedirect(t, code, loc, "/p/NL")
+	wantRedirect(t, code, loc, "/p/NL/notes")
 
 	// A key in use reopens the dialog with the reason and the typed values.
 	code, loc = post(t, ts, "/projects", url.Values{"name": {"Night"}, "key": {"NL"}, "color": {"#E9B83A"}, "back": {"/inbox"}})
@@ -248,9 +249,9 @@ func TestRoutesAndProtection(t *testing.T) {
 func TestInboxGroupsByProject(t *testing.T) {
 	ts := testServer(t)
 	code, loc := post(t, ts, "/projects", url.Values{"name": {"Work"}, "key": {"WA"}, "color": {"#E9B83A"}})
-	wantRedirect(t, code, loc, "/p/WA")
+	wantRedirect(t, code, loc, "/p/WA/notes")
 	code, loc = post(t, ts, "/projects", url.Values{"name": {"Work"}, "key": {"WB"}, "color": {"#5F9FF0"}})
-	wantRedirect(t, code, loc, "/p/WB")
+	wantRedirect(t, code, loc, "/p/WB/notes")
 	post(t, ts, "/tasks", url.Values{"project": {"WA"}, "title": {"one"}})
 	post(t, ts, "/tasks", url.Values{"project": {"WB"}, "title": {"two"}})
 	_, body := get(t, ts, "/inbox")
@@ -323,5 +324,92 @@ func TestBoard(t *testing.T) {
 	wantContains(t, body, "Archived", "Restore")
 	if strings.Contains(body, "+ Add task") {
 		t.Error("an archived project's board has Add task")
+	}
+}
+
+// notesVersion reads the version of the notes from a page's form.
+func notesVersion(t *testing.T, body string) string {
+	t.Helper()
+	m := regexp.MustCompile(`name="version" value="([0-9]+)"`).FindStringSubmatch(body)
+	if m == nil {
+		t.Fatal("no notes version on the page")
+	}
+	return m[1]
+}
+
+func TestNotes(t *testing.T) {
+	ts := testServer(t)
+	post(t, ts, "/projects", url.Values{"name": {"Nightlight"}, "key": {"NL"}, "color": {"#E9B83A"}})
+
+	code, body := get(t, ts, "/p/NL/notes")
+	if code != 200 {
+		t.Fatalf("notes: %d", code)
+	}
+	wantContains(t, body, "No notes yet", `href="/p/NL/notes" class="btn btn-small active" aria-current="page" data-view`, `data-edit-link`)
+
+	_, body = get(t, ts, "/p/NL/notes?edit=1")
+	wantContains(t, body, `data-notes-edit`, `<textarea id="notes-body" name="body"`)
+	v := notesVersion(t, body)
+
+	text := "Board games at night.\n\n### Bugs\n- Lobby does not update #bug\n- <script>alert(1)</script> and [x](javascript:alert(1))\n- Invite by email [NL-9]"
+	code, loc := post(t, ts, "/p/NL/notes", url.Values{"body": {text}, "version": {v}})
+	wantRedirect(t, code, loc, "/p/NL/notes")
+	if code, _ := post(t, ts, "/p/NL/notes", url.Values{"body": {"older text"}, "version": {v}}); code != http.StatusConflict {
+		t.Errorf("save from an old page: %d, want 409", code)
+	}
+
+	_, body = get(t, ts, "/p/NL/notes")
+	wantContains(t, body,
+		`<h3>Bugs</h3>`, `data-line="4" data-last="4"`, `<span class="note-tag">#bug</span>`,
+		`name="line" value="4"`, `<form id="note-make" method="post" action="/p/NL/make-task" hidden>`,
+		`<span class="chip chip-missing" title="No task has this ID">NL-9</span>`)
+	if strings.Contains(body, "<script>alert(1)</script>") || strings.Contains(body, `href="javascript:`) {
+		t.Error("raw HTML or a script link in the notes reached the page")
+	}
+	if strings.Contains(body, `name="line" value="6"`) {
+		t.Error("a line that has a task ID has a Make task button")
+	}
+
+	// Make a task from line 4: it goes into Inbox as a bug fix, and the line gets its ID.
+	v = notesVersion(t, body)
+	code, loc = post(t, ts, "/p/NL/make-task", url.Values{"line": {"4"}, "version": {v}, "back": {"/p/NL/notes"}})
+	wantRedirect(t, code, loc, "/p/NL/notes")
+	_, body = get(t, ts, "/p/NL/notes")
+	wantContains(t, body, `data-ref="NL-1"`, `<a href="/p/NL/1" class="chip" data-open>`, `aria-label="Inbox"`, `<span class="text">Lobby does not update </span>`)
+	_, list := get(t, ts, "/p/NL")
+	wantContains(t, list, "NL-1", "Lobby does not update", "Bug fix")
+
+	v = notesVersion(t, body)
+	for line, want := range map[string]int{"4": 422, "3": 422, "x": 400} {
+		if code, _ := post(t, ts, "/p/NL/make-task", url.Values{"line": {line}, "version": {v}}); code != want {
+			t.Errorf("make task from line %s: %d, want %d", line, code, want)
+		}
+	}
+
+	// A done task greys its line.
+	post(t, ts, "/t/NL-1/status", url.Values{"status": {"done"}})
+	_, body = get(t, ts, "/p/NL/notes")
+	wantContains(t, body, `class="note-line is-done" data-row data-line="4"`, `aria-label="Done"`)
+
+	// ⌘Enter in edit mode saves and makes a task from the line with the cursor, in edit mode still.
+	_, body = get(t, ts, "/p/NL/notes?edit=1")
+	v = notesVersion(t, body)
+	code, loc = post(t, ts, "/p/NL/notes", url.Values{"body": {"- Mobile app #enhancement\n- other"}, "version": {v}, "make_line": {"1"}})
+	wantRedirect(t, code, loc, "/p/NL/notes?edit=1")
+	_, body = get(t, ts, "/p/NL/notes?edit=1")
+	wantContains(t, body, "- Mobile app [NL-2]\n- other</textarea>")
+
+	// The key in small letters goes to the capital one; an archived project's notes are read only.
+	if code, _ := get(t, ts, "/p/nl/notes"); code != http.StatusMovedPermanently {
+		t.Errorf("/p/nl/notes: %d, want 301", code)
+	}
+	post(t, ts, "/p/NL/archive", url.Values{})
+	_, body = get(t, ts, "/p/NL/notes?edit=1")
+	wantContains(t, body, "Mobile app", `<a href="/p/NL/2" class="chip chip-archived" title="Archived" data-open>`, `aria-label="Inbox, archived"`)
+	if strings.Contains(body, "data-notes-edit") || strings.Contains(body, "data-make") || strings.Contains(body, "data-edit-link") {
+		t.Error("an archived project's notes can be changed")
+	}
+	if code, _ := post(t, ts, "/p/NL/notes", url.Values{"body": {"x"}, "version": {v}}); code != http.StatusUnprocessableEntity {
+		t.Errorf("save an archived project's notes: %d, want 422", code)
 	}
 }

@@ -409,3 +409,92 @@ func TestDoneTasks(t *testing.T) {
 		t.Errorf("all: %v, want %v", got, want)
 	}
 }
+
+func TestNotes(t *testing.T) {
+	s := testStore(t)
+	ctx := context.Background()
+	p := mustProject(t, s, "Nightlight", "NL")
+
+	n, err := s.Notes(ctx, p.ID)
+	if err != nil || n.Body != "" || n.Version() == 0 {
+		t.Fatalf("new notes: %+v, %v", n, err)
+	}
+	if _, err := s.SaveNotes(ctx, p.ID, "text", n.Version()+1, 0); !errors.Is(err, ErrNotesChanged) {
+		t.Fatalf("save from an old version: %v", err)
+	}
+	if _, err := s.SaveNotes(ctx, p.ID, "Ideas\r\n\r\n- Lobby does not update #bug\r\n- Invite by email\r\n\r\n", n.Version(), 0); err != nil {
+		t.Fatal(err)
+	}
+	saved, _ := s.Notes(ctx, p.ID)
+	if saved.Body != "Ideas\n\n- Lobby does not update #bug\n- Invite by email" || saved.Version() == n.Version() {
+		t.Fatalf("saved: %+v", saved)
+	}
+
+	ref, err := s.MakeTask(ctx, p.ID, 3, saved.Version())
+	if err != nil || ref != "NL-1" {
+		t.Fatalf("make task: %q, %v", ref, err)
+	}
+	task, _ := s.GetTask(ctx, ref)
+	if task.Title != "Lobby does not update" || task.Type != TypeBugfix || task.Status != StatusInbox {
+		t.Errorf("task %+v", task)
+	}
+	made, _ := s.Notes(ctx, p.ID)
+	if made.Body != "Ideas\n\n- Lobby does not update [NL-1]\n- Invite by email" {
+		t.Errorf("notes after make: %q", made.Body)
+	}
+
+	// Refused: a line with a task, a line that is not there, a version that is old.
+	_, err = s.MakeTask(ctx, p.ID, 3, made.Version())
+	wantField(t, err, "line")
+	_, err = s.MakeTask(ctx, p.ID, 9, made.Version())
+	wantField(t, err, "line")
+	if _, err := s.MakeTask(ctx, p.ID, 4, saved.Version()); !errors.Is(err, ErrNotesChanged) {
+		t.Errorf("make from an old version: %v", err)
+	}
+
+	// A save that also makes a task: when the task cannot be made, nothing is saved.
+	_, err = s.SaveNotes(ctx, p.ID, "# Heading only", made.Version(), 1)
+	wantField(t, err, "line")
+	if again, _ := s.Notes(ctx, p.ID); again.Body != made.Body || again.Version() != made.Version() {
+		t.Errorf("a refused save changed the notes: %+v", again)
+	}
+	ref, err = s.SaveNotes(ctx, p.ID, made.Body+"\n- Mobile app #enhancement", made.Version(), 5)
+	if err != nil || ref != "NL-2" {
+		t.Fatalf("save and make: %q, %v", ref, err)
+	}
+	if pr, _ := s.ProjectByKey(ctx, "NL"); pr.NextSeq != 3 {
+		t.Errorf("next_seq = %d, want 3: a refused task used a number", pr.NextSeq)
+	}
+
+	refs, err := s.NoteRefs(ctx, []string{"NL-1", "NL-2", "NL-9", "XX-1"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(refs) != 2 || refs["NL-1"].Status != StatusInbox || refs["NL-2"].Archived {
+		t.Errorf("refs %+v", refs)
+	}
+
+	// Two tabs make a task from the same page at once: one wins, the other is told.
+	cur, _ := s.Notes(ctx, p.ID)
+	var wg sync.WaitGroup
+	errs := make([]error, 2)
+	for i := range errs {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			_, errs[i] = s.MakeTask(ctx, p.ID, 4, cur.Version())
+		}()
+	}
+	wg.Wait()
+	if (errs[0] == nil) == (errs[1] == nil) || !(errors.Is(errs[0], ErrNotesChanged) || errors.Is(errs[1], ErrNotesChanged)) {
+		t.Errorf("two makes at once: %v, %v", errs[0], errs[1])
+	}
+
+	// An archived project's notes do not change.
+	if err := s.ArchiveProject(ctx, p.ID); err != nil {
+		t.Fatal(err)
+	}
+	cur, _ = s.Notes(ctx, p.ID)
+	_, err = s.SaveNotes(ctx, p.ID, "new", cur.Version(), 0)
+	wantField(t, err, "project")
+}
