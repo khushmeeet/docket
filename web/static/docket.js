@@ -187,9 +187,11 @@
     initNotes();
     serverToast();
 
-    // On arrival at the Search screen, the cursor is in the search box.
+    // On the Search screen, the cursor is in the search box after each swap: on arrival,
+    // and also after a filter link, Show or Hide, or Back, which load the same screen.
+    // Out of the box, the letters typed would run the shortcuts on the first result.
     const search = $('[data-search-input]');
-    if (search && !samePage && !$('dialog[open]')) {
+    if (search && !$('dialog[open]')) {
       search.focus();
       search.setSelectionRange(search.value.length, search.value.length);
     }
