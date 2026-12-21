@@ -53,6 +53,8 @@
       scroll: window.scrollY,
       // The board scrolls sideways on a narrow screen.
       boardScroll: $('.board-scroll')?.scrollLeft ?? 0,
+      // A change to a result of the Search screen, made with the cursor out of the search box.
+      onResult: method !== 'GET' && !document.activeElement?.matches('[data-search-input]'),
     };
     let res;
     try {
@@ -205,8 +207,10 @@
     // On the Search screen, the cursor is in the search box after each swap: on arrival,
     // and also after a filter link, Show or Hide, or Back, which load the same screen.
     // Out of the box, the letters typed would run the shortcuts on the first result.
+    // After a change to a result, the cursor stays out: the box would scroll the page to
+    // the top, and the next shortcut would go into it as text.
     const search = $('[data-search-input]');
-    if (search && !$('dialog[open]')) {
+    if (search && !prev?.onResult && !$('dialog[open]')) {
       search.focus();
       search.setSelectionRange(search.value.length, search.value.length);
     }

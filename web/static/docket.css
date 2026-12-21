@@ -295,7 +295,9 @@ h2.leader::after {
 }
 .task-id {
   flex: none;
-  width: 46px;
+  /* Room for NL-2353. A longer ID makes its own row wider, and never wraps. */
+  min-width: 7ch;
+  white-space: nowrap;
   font: 0.75rem var(--bv-font-mono);
   color: var(--bv-color-muted);
 }
@@ -546,7 +548,6 @@ dialog::backdrop {
 }
 .panel-top .task-id {
   flex: 1;
-  width: auto;
 }
 .panel-title {
   margin: 0;
@@ -670,9 +671,6 @@ dialog::backdrop {
 }
 .card.is-dragging {
   opacity: 0.45;
-}
-.card .task-id {
-  width: auto;
 }
 .card-title {
   line-height: 1.35;
@@ -855,9 +853,6 @@ dialog::backdrop {
 .opt > svg:first-child {
   flex: none;
   inline-size: 14px;
-}
-.opt .task-id {
-  min-width: 40px;
 }
 
 /* In the app the palette is a <dialog> opened with showModal(), near the top of the window. */
