@@ -89,7 +89,7 @@ The templates, CSS, JavaScript and icon are embedded, so the binary is the only 
 
 ## Data
 
-- Export: `GET /export.json` (the link is at the foot of the Archive screen) gives all
+- Export: `GET /export.json` (the Export all data link is at the bottom of the sidebar) gives all
   projects, tasks, checklists and notes as one JSON file.
 - Backups: run `pg_dump` daily to a second disk or server, as the spec asks. Docket
   does not do this itself.

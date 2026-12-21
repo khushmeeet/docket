@@ -129,6 +129,15 @@ mark {
   margin-block-start: 3px;
 }
 
+/* Export is at the bottom of the sidebar, under the projects. */
+.side-foot {
+  display: flex;
+  flex-direction: column;
+  margin-block-start: auto;
+  padding-block-start: 8px;
+  border-block-start: 1px solid var(--bv-color-border-soft);
+}
+
 /* The current view or project sinks in, as bevel's navbar marks the current page. */
 .side-link {
   display: flex;

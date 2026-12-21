@@ -16,6 +16,9 @@
 {{range .Projects}}<a href="/p/{{.Key}}" class="side-link"{{if eq $.Nav .Key}} aria-current="page"{{end}}><span class="dot" style="background: {{.Color}}" aria-hidden="true"></span>{{.Name}}{{if .Open}}<span class="count">{{.Open}}</span>{{end}}</a>
 {{end}}
 </div>
+<div class="side-foot">
+<a href="/export.json" class="side-link" download>Export all data<span class="count">JSON</span></a>
+</div>
 </nav>
 {{end}}
 
