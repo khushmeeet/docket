@@ -156,9 +156,17 @@ func TestProjectsAndTasks(t *testing.T) {
 
 	code, loc = post(t, ts, "/t/NL-1/status", url.Values{"status": {"doing"}, "back": {"/p/NL/1"}})
 	wantRedirect(t, code, loc, "/p/NL/1")
-	post(t, ts, "/t/NL-1/flag", url.Values{"flagged": {"true"}, "back": {"/"}})
+	code, loc = post(t, ts, "/t/NL-1/flag", url.Values{"flagged": {"true"}, "back": {"/"}})
+	wantRedirect(t, code, loc, "/")
 	_, body = get(t, ts, "/")
-	wantContains(t, body, `<h2 class="leader">Doing <small>1</small></h2>`, `aria-label="Flagged"`, "Nightlight")
+	// A task in Doing shows only there, with its flag.
+	wantContains(t, body, `<h2 class="leader">Doing <small>1</small></h2>`, `data-task="NL-1" data-flagged="true"`, "Nightlight")
+	post(t, ts, "/t/NL-1/flag", url.Values{"flagged": {"false"}, "back": {"/"}})
+	_, body = get(t, ts, "/")
+	wantContains(t, body, `data-task="NL-1" data-flagged="false"`)
+	post(t, ts, "/t/NL-1/flag", url.Values{"flagged": {"true"}, "back": {"/"}})
+	// The status menu numbers its options from 1, for the keys 1 to 4.
+	wantContains(t, body, `<kbd class="kbd">1</kbd></button>`, `<kbd class="kbd">4</kbd></button>`)
 
 	code, _ = post(t, ts, "/t/NL-1/edit", url.Values{
 		"title": {"Shareable no-signup link"}, "body": {"Guests **join** from a link. <script>alert(1)</script>"},
@@ -183,8 +191,10 @@ func TestProjectsAndTasks(t *testing.T) {
 	wantRedirect(t, code, loc, "/p/NL")
 	_, body = get(t, ts, "/archive")
 	wantContains(t, body, "NL-1", "Restore")
-	post(t, ts, "/t/NL-1/restore", url.Values{"back": {"/archive"}})
-	post(t, ts, "/p/HL/restore", url.Values{"back": {"/archive"}})
+	code, loc = post(t, ts, "/t/NL-1/restore", url.Values{"back": {"/archive"}})
+	wantRedirect(t, code, loc, "/archive")
+	code, loc = post(t, ts, "/p/HL/restore", url.Values{"back": {"/archive"}})
+	wantRedirect(t, code, loc, "/archive")
 	_, body = get(t, ts, "/archive")
 	wantContains(t, body, "Nothing is archived.")
 }
@@ -197,7 +207,22 @@ func TestEditAndArchiveProject(t *testing.T) {
 
 	code, loc := post(t, ts, "/p/DK/edit", url.Values{"name": {"Docket app"}, "key": {"DKA"}, "color": {"#5F9FF0"}, "back": {"/p/DK"}})
 	wantRedirect(t, code, loc, "/p/DKA")
+	// A key in small letters goes to the key in capitals, with the query.
+	res, err := client.Get(ts.URL + "/p/dka/board?done=1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	res.Body.Close()
+	if res.StatusCode != http.StatusMovedPermanently || res.Header.Get("Location") != "/p/DKA/board?done=1" {
+		t.Errorf("small-letter key: %d to %q", res.StatusCode, res.Header.Get("Location"))
+	}
 	post(t, ts, "/tasks", url.Values{"project": {"DKA"}, "title": {"First"}})
+	// The list shows only the statuses that have tasks.
+	_, body = get(t, ts, "/p/DKA")
+	wantContains(t, body, `<h2 class="leader">Inbox <small>1</small></h2>`)
+	if strings.Contains(body, `<h2 class="leader">Doing`) {
+		t.Error("the list shows an empty status group")
+	}
 	_, body = get(t, ts, "/p/DKA")
 	wantContains(t, body, "Locked, because Docket app has tasks.")
 
@@ -277,10 +302,28 @@ func TestInboxGroupsByProject(t *testing.T) {
 	wantRedirect(t, code, loc, "/p/WB/notes")
 	post(t, ts, "/tasks", url.Values{"project": {"WA"}, "title": {"one"}})
 	post(t, ts, "/tasks", url.Values{"project": {"WB"}, "title": {"two"}})
+	post(t, ts, "/tasks", url.Values{"project": {"WA"}, "title": {"three"}})
 	_, body := get(t, ts, "/inbox")
 	if n := strings.Count(body, `<section class="tasks" aria-label="Work">`); n != 2 {
 		t.Errorf("%d groups named Work, want 2", n)
 	}
+	// WA comes first in the sidebar, and both of its tasks are in its group.
+	wantContains(t, body, `<h2 class="leader">Work <small>2</small></h2>`, `<h2 class="leader">Work <small>1</small></h2>`)
+	if strings.Index(body, `Work <small>2</small>`) > strings.Index(body, `Work <small>1</small>`) {
+		t.Error("the tasks of WA are not in one group before WB")
+	}
+
+	// Two tasks archived in the same month make one group in the Archive.
+	post(t, ts, "/t/WA-1/archive", nil)
+	post(t, ts, "/t/WA-2/archive", nil)
+	code, body = get(t, ts, "/archive")
+	if code != 200 {
+		t.Fatalf("archive: %d", code)
+	}
+	if n := strings.Count(body, `<section class="tasks"`); n != 1 {
+		t.Errorf("%d month groups, want 1", n)
+	}
+	wantContains(t, body, `<small>2</small></h2>`, "WA-1", "WA-2")
 }
 
 func TestBoard(t *testing.T) {
@@ -312,6 +355,17 @@ func TestBoard(t *testing.T) {
 	}
 	if i, j := strings.Index(body, `data-task="NL-4"`), strings.Index(body, `data-task="NL-2"`); i < 0 || j < i {
 		t.Error("the Done column does not show the most recently done task first")
+	}
+
+	post(t, ts, "/projects", url.Values{"name": {"hearth"}, "key": {"HR"}, "color": {"#F0896A"}})
+	for _, ref := range []string{"HR-1", "HR-2", "HR-3"} {
+		post(t, ts, "/tasks", url.Values{"project": {"HR"}, "title": {ref}})
+		post(t, ts, "/t/"+ref+"/status", url.Values{"status": {"done"}})
+	}
+	_, body = get(t, ts, "/p/HR/board?done=1")
+	wantContains(t, body, `Done <small>3</small>`, `data-task="HR-1"`)
+	if strings.Contains(body, "Show recent only") || strings.Contains(body, "earlier") {
+		t.Error("a Done column of three tasks offers more or fewer")
 	}
 
 	_, body = get(t, ts, "/p/NL/board?done=1")
@@ -531,10 +585,11 @@ func TestSearchPage(t *testing.T) {
 	if code != 200 {
 		t.Fatalf("search: %d", code)
 	}
-	wantContains(t, body, `data-search-input`, "Type to find tasks", `class="btn active" aria-current="page"`)
+	wantContains(t, body, `data-search-input`, "Type to find tasks", `class="btn active" aria-current="page"`, "<title>Search · Docket</title>")
 
 	_, body = get(t, ts, "/search?q=gue")
 	wantContains(t, body,
+		"<title>gue · Search · Docket</title>",
 		"3 tasks",
 		`<h2 class="leader">Nightlight <small>2</small></h2>`, `<h2 class="leader">hearth <small>1</small></h2>`,
 		// The title match is marked, and the title's own HTML stays text.
@@ -552,12 +607,17 @@ func TestSearchPage(t *testing.T) {
 	}
 
 	_, body = get(t, ts, "/search?q=gue&archived=1")
-	wantContains(t, body, "4 tasks", "HR-2", `<span class="label">Archived</span>`, "1 from the archive")
+	wantContains(t, body, "4 tasks", "HR-2", `<span class="label">Archived</span>`, `<p class="more">1 from the archive`)
 	post(t, ts, "/t/NL-2/status", url.Values{"status": {"done"}})
 	_, body = get(t, ts, "/search?q=gue&status=done")
 	wantContains(t, body, "1 task<", "NL-2")
 	if strings.Contains(body, "NL-1") || strings.Contains(body, "in the archive") {
 		t.Error("status=done shows an open task, or counts an open archived one")
+	}
+	_, body = get(t, ts, "/search?q=gue&status=open")
+	wantContains(t, body, "2 tasks", "NL-1", "HR-1", `class="btn btn-small active" aria-current="page">Open</a>`)
+	if strings.Contains(body, "NL-2") {
+		t.Error("status=open shows a done task")
 	}
 	_, body = get(t, ts, "/search?q=gue")
 	// Open tasks come first in a group.
@@ -566,6 +626,9 @@ func TestSearchPage(t *testing.T) {
 	}
 	_, body = get(t, ts, "/search?q=zzz")
 	wantContains(t, body, "No task matches.")
+	if strings.Contains(body, `<h2 class="leader">`) {
+		t.Error("a project with no matches shows a group")
+	}
 	// A short common word matches, and is marked, as typed.
 	_, body = get(t, ts, "/search?q=in")
 	wantContains(t, body, "1 task<", `&lt;/b&gt; <mark>in</mark> the lobby`)
