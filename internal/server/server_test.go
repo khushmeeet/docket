@@ -103,7 +103,7 @@ func TestFirstRun(t *testing.T) {
 	if code != 200 {
 		t.Fatalf("Now: %d", code)
 	}
-	wantContains(t, body, "Start with a project", `data-open-dialog="new-project"`)
+	wantContains(t, body, "Start with a project", `data-open-palette="project"`)
 	_, body = get(t, ts, "/?dialog=new-task")
 	wantContains(t, body, "Make a project first")
 }
@@ -184,6 +184,7 @@ func TestProjectsAndTasks(t *testing.T) {
 	_, body = get(t, ts, "/archive")
 	wantContains(t, body, "NL-1", "Restore")
 	post(t, ts, "/t/NL-1/restore", url.Values{"back": {"/archive"}})
+	post(t, ts, "/p/HL/restore", url.Values{"back": {"/archive"}})
 	_, body = get(t, ts, "/archive")
 	wantContains(t, body, "Nothing is archived.")
 }
@@ -314,7 +315,13 @@ func TestBoard(t *testing.T) {
 	}
 
 	_, body = get(t, ts, "/p/NL/board?done=1")
-	wantContains(t, body, `data-task="NL-1"`, "Show recent only")
+	wantContains(t, body, `data-task="NL-1"`, "Show recent only", `href="/p/NL/board/1?done=1" class="card`)
+	// An earlier done task opened from the full Done column stays on the board, and the
+	// panel's links keep the full column.
+	_, body = get(t, ts, "/p/NL/board/1?done=1")
+	wantContains(t, body, `data-task="NL-1"`, "Show recent only",
+		`href="/p/NL/board?done=1" class="btn btn-small" aria-label="Close task"`,
+		`href="/p/NL/board/1?edit=1&amp;done=1"`, `name="back" value="/p/NL/board?done=1"`)
 
 	// A card moves to a different column with the status form, and the board shows again.
 	code, loc := post(t, ts, "/t/NL-7/status", url.Values{"status": {"doing"}, "back": {"/p/NL/board"}})

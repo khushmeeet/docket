@@ -100,9 +100,15 @@
       else history.replaceState(null, '', next);
     }
     const samePage = location.pathname === prev.path;
-    window.scrollTo(0, samePage ? prev.scroll : 0);
+    // Opening, closing or switching a task keeps the list or board where it was.
+    const sameScreen = screenOf(location.pathname) === screenOf(prev.path);
+    window.scrollTo(0, sameScreen ? prev.scroll : 0);
     const board = $('.board-scroll');
-    if (board && samePage) board.scrollLeft = prev.boardScroll;
+    if (board && sameScreen) {
+      board.scrollLeft = prev.boardScroll;
+      // The open panel makes the board narrower, so bring the opened card into view.
+      if (!samePage) $('.card.is-selected')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    }
     // On a narrow screen the task panel sits below the list, so a newly opened task scrolls into view.
     const opened = panel();
     if (!samePage && opened && window.innerWidth < 960) opened.scrollIntoView({ block: 'start' });
@@ -112,6 +118,10 @@
     if (paletteText !== null && !$('dialog[open]')) openPalette(paletteText, '', paletteMode);
     return true;
   }
+
+  // screenOf gives the screen of a path without its open task: /p/KEY/3 is /p/KEY, and
+  // /p/KEY/board/3 is /p/KEY/board.
+  const screenOf = (path) => path.replace(/^(\/p\/[^/]+(?:\/board)?)\/\d+$/, '$1');
 
   function cleanURL(href) {
     const u = new URL(href, location.href);
@@ -597,6 +607,11 @@
   document.addEventListener('dragstart', (e) => {
     const card = e.target.closest?.('.card[data-task]');
     if (!card) return;
+    // A drop would post a change and swap the page, losing an edit mode's typed text.
+    if ($('[data-edit]')) {
+      e.preventDefault();
+      return;
+    }
     closeMenu();
     card.classList.add('is-dragging');
     e.dataTransfer.effectAllowed = 'move';
@@ -623,6 +638,7 @@
     if (!col) return;
     e.preventDefault();
     unmarkColumns(null);
+    if ($('[data-edit]')) return;
     // An earlier change may have swapped the page during the drag, so find the card as it is now.
     const card = $(`.card[data-task="${CSS.escape(e.dataTransfer.getData(CARD_TYPE))}"]`);
     if (card) placeCard(card, col);
@@ -1312,6 +1328,9 @@
       searchKey(e);
       return;
     }
+    // An edit mode open with the focus outside it: a key that changes a task or goes to
+    // another page would swap the page and lose the typed text, so only j and k work.
+    if (editing && !['j', 'k', 'ArrowDown', 'ArrowUp'].includes(e.key)) return;
     // ⌘Enter on the Notes page makes a task from the selected line.
     if ((e.metaKey || e.ctrlKey) && e.key === 'Enter' && !isTyping(e.target)) {
       const line = selectedRow();

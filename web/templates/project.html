@@ -5,7 +5,7 @@
 <div class="tasks">
 {{range $d.Groups}}
 <h2 class="leader">{{.Status.Label}} <small>{{len .Tasks}}</small></h2>
-{{range .Tasks}}{{template "row" dict "T" . "Sel" $d.Selected "Project" false}}{{end}}
+{{range .Tasks}}{{template "row" dict "T" . "Sel" $d.Selected "Project" false "Done" $d.ShowDone}}{{end}}
 {{else}}
 <p class="more">No open tasks. Press <kbd class="kbd">c</kbd> to add one.</p>
 {{end}}
@@ -22,6 +22,6 @@
 <span><kbd class="kbd">v</kbd> next view</span>
 </div>
 </section>
-{{with $d.Panel}}{{template "task-panel" dict "T" . "Edit" $d.Edit "URI" $.URI "Base" (printf "/p/%s" .ProjectKey)}}{{end}}
+{{with $d.Panel}}{{template "task-panel" dict "T" . "Edit" $d.Edit "URI" $.URI "Base" (printf "/p/%s" .ProjectKey) "Done" $d.ShowDone}}{{end}}
 </main>
 {{end}}

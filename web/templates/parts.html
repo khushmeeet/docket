@@ -23,7 +23,7 @@
 {{end}}
 
 {{/* A task row. Takes dict "T" task, "Sel" selected task ID, "Project" true to show the project. */}}
-{{define "row"}}{{$t := .T}}<a href="/p/{{$t.ProjectKey}}/{{$t.Seq}}" class="task-row{{if eq .Sel $t.Ref}} is-selected{{end}}{{if eq $t.Status "done"}} is-done{{end}}" data-row data-task="{{$t.Ref}}" data-flagged="{{$t.Flagged}}" data-status="{{$t.Status}}" data-type="{{$t.Type}}">{{statusIcon $t.Status}}<span class="task-id">{{$t.Ref}}</span><span class="title">{{$t.Title}}</span>{{if $t.Flagged}}{{flagIcon}}{{end}}{{if $t.ChecksTotal}}<span class="meta">{{$t.ChecksDone}} of {{$t.ChecksTotal}}</span>{{end}}{{if .Project}}<span class="meta"><span class="dot" style="width: 6px; height: 6px; background: {{$t.ProjectColor}}" aria-hidden="true"></span>{{$t.ProjectName}}</span>{{end}}<span class="label {{$t.Type.LabelClass}}">{{$t.Type.Label}}</span></a>
+{{define "row"}}{{$t := .T}}<a href="/p/{{$t.ProjectKey}}/{{$t.Seq}}{{if .Done}}?done=1{{end}}" class="task-row{{if eq .Sel $t.Ref}} is-selected{{end}}{{if eq $t.Status "done"}} is-done{{end}}" data-row data-task="{{$t.Ref}}" data-flagged="{{$t.Flagged}}" data-status="{{$t.Status}}" data-type="{{$t.Type}}">{{statusIcon $t.Status}}<span class="task-id">{{$t.Ref}}</span><span class="title">{{$t.Title}}</span>{{if $t.Flagged}}{{flagIcon}}{{end}}{{if $t.ChecksTotal}}<span class="meta">{{$t.ChecksDone}} of {{$t.ChecksTotal}}</span>{{end}}{{if .Project}}<span class="meta"><span class="dot" style="width: 6px; height: 6px; background: {{$t.ProjectColor}}" aria-hidden="true"></span>{{$t.ProjectName}}</span>{{end}}<span class="label {{$t.Type.LabelClass}}">{{$t.Type.Label}}</span></a>
 {{end}}
 
 {{/* The head of the project screens. Takes dict "Head" projectHeader, "URI" the page's URI.
@@ -48,17 +48,18 @@
 {{end}}
 
 {{/* A board card. Takes the task. */}}
-{{/* A card on the board. dict: T the task, Sel the task ID of the open task. It opens the task on the board. */}}
-{{define "card"}}{{$t := .T}}<a href="/p/{{$t.ProjectKey}}/board/{{$t.Seq}}" class="card{{if eq $t.Status "done"}} is-done{{end}}{{if eq $t.Ref .Sel}} is-selected{{end}}" draggable="true" data-row data-task="{{$t.Ref}}" data-flagged="{{$t.Flagged}}" data-status="{{$t.Status}}" data-type="{{$t.Type}}"><span class="task-id">{{$t.Ref}}</span><span class="card-title">{{$t.Title}}</span><span class="card-meta"><span class="label {{$t.Type.LabelClass}}">{{$t.Type.Label}}</span>{{if $t.Flagged}}{{flagIcon}}{{end}}{{if $t.ChecksTotal}}<span class="checks">{{checkIcon}}<span aria-hidden="true">{{$t.ChecksDone}}/{{$t.ChecksTotal}}</span><span class="visually-hidden">{{$t.ChecksDone}} of {{$t.ChecksTotal}} steps done</span></span>{{end}}</span></a>
+{{/* A card on the board. dict: T the task, Sel the task ID of the open task, Done when the board shows all done tasks. It opens the task on the board. */}}
+{{define "card"}}{{$t := .T}}<a href="/p/{{$t.ProjectKey}}/board/{{$t.Seq}}{{if .Done}}?done=1{{end}}" class="card{{if eq $t.Status "done"}} is-done{{end}}{{if eq $t.Ref .Sel}} is-selected{{end}}" draggable="true" data-row data-task="{{$t.Ref}}" data-flagged="{{$t.Flagged}}" data-status="{{$t.Status}}" data-type="{{$t.Type}}"><span class="task-id">{{$t.Ref}}</span><span class="card-title">{{$t.Title}}</span><span class="card-meta"><span class="label {{$t.Type.LabelClass}}">{{$t.Type.Label}}</span>{{if $t.Flagged}}{{flagIcon}}{{end}}{{if $t.ChecksTotal}}<span class="checks">{{checkIcon}}<span aria-hidden="true">{{$t.ChecksDone}}/{{$t.ChecksTotal}}</span><span class="visually-hidden">{{$t.ChecksDone}} of {{$t.ChecksTotal}} steps done</span></span>{{end}}</span></a>
 {{end}}
 
 {{/* The task panel, at the right of the project list or the board. dict: T the task, Edit for edit mode,
-     URI this page, Base the screen without the task (/p/KEY or /p/KEY/board). Close, Cancel and Archive go back to Base. */}}
+     URI this page, Base the screen without the task (/p/KEY or /p/KEY/board), Done when that screen shows all done tasks.
+     Close, Cancel and Archive go back to Base, and every link keeps ?done=1. */}}
 {{define "task-panel"}}{{$t := .T}}
 <div class="panel-resize" role="separator" aria-orientation="vertical" aria-label="Task panel width" title="Drag to change the width. Double-click for the usual width." tabindex="0" data-panel-resize></div>
 {{if .Edit}}
 <form method="post" action="/t/{{$t.Ref}}/edit" class="task-panel" aria-label="Edit task {{$t.Ref}}" data-panel data-edit data-task="{{$t.Ref}}">
-<input type="hidden" name="back" value="{{.Base}}/{{$t.Seq}}">
+<input type="hidden" name="back" value="{{.Base}}/{{$t.Seq}}{{if .Done}}?done=1{{end}}">
 <div class="panel-top"><span class="task-id">{{$t.Ref}} · editing</span></div>
 <label for="ed-title" class="visually-hidden">Title</label>
 <input id="ed-title" name="title" type="text" class="input-block" required maxlength="200" value="{{$t.Title}}" data-autofocus>
@@ -70,13 +71,13 @@
 </div>
 <div class="panel-foot">
 <span><kbd class="kbd">↵</kbd> new step <kbd class="kbd">esc</kbd> save</span>
-<a href="{{.Base}}/{{$t.Seq}}" class="btn btn-small">Cancel</a>
+<a href="{{.Base}}/{{$t.Seq}}{{if .Done}}?done=1{{end}}" class="btn btn-small">Cancel</a>
 <button type="submit" class="btn btn-small btn-primary">Save</button>
 </div>
 </form>
 {{else}}
 <aside class="task-panel" aria-label="Task {{$t.Ref}}" data-panel data-task="{{$t.Ref}}" data-status="{{$t.Status}}" data-type="{{$t.Type}}" data-flagged="{{$t.Flagged}}">
-<div class="panel-top"><span class="task-id">{{$t.Ref}}</span>{{if $t.Flagged}}{{flagIcon}}{{end}}{{if $t.Archived}}<span class="label">Archived</span>{{end}}<a href="{{.Base}}" class="btn btn-small" aria-label="Close task" data-close>{{closeIcon}}</a></div>
+<div class="panel-top"><span class="task-id">{{$t.Ref}}</span>{{if $t.Flagged}}{{flagIcon}}{{end}}{{if $t.Archived}}<span class="label">Archived</span>{{end}}<a href="{{.Base}}{{if .Done}}?done=1{{end}}" class="btn btn-small" aria-label="Close task" data-close>{{closeIcon}}</a></div>
 <h3 class="panel-title">{{$t.Title}}</h3>
 <div class="panel-actions">
 {{template "status-menu" dict "T" $t "URI" $.URI}}
@@ -90,11 +91,11 @@
 {{end}}
 <div class="panel-foot">
 <span><kbd class="kbd">s</kbd> status <kbd class="kbd">t</kbd> type <kbd class="kbd">f</kbd> flag <kbd class="kbd">e</kbd> edit</span>
-<a href="{{.Base}}/{{$t.Seq}}?edit=1" class="btn btn-small" data-edit-link>Edit</a>
+<a href="{{.Base}}/{{$t.Seq}}?edit=1{{if .Done}}&amp;done=1{{end}}" class="btn btn-small" data-edit-link>Edit</a>
 {{if $t.Archived}}
 <form method="post" action="/t/{{$t.Ref}}/restore" class="inline-form"><input type="hidden" name="back" value="{{$.URI}}"><button type="submit" class="btn btn-small">Restore</button></form>
 {{else}}
-<form method="post" action="/t/{{$t.Ref}}/archive" class="inline-form"><input type="hidden" name="back" value="{{.Base}}"><button type="submit" class="btn btn-small">Archive</button></form>
+<form method="post" action="/t/{{$t.Ref}}/archive" class="inline-form"><input type="hidden" name="back" value="{{.Base}}{{if .Done}}?done=1{{end}}"><button type="submit" class="btn btn-small">Archive</button></form>
 {{end}}
 </div>
 </aside>
