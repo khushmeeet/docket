@@ -56,16 +56,16 @@ the only way to make tasks and projects:
 
 With all commands, one text box does this:
 
-- **Quick add.** `hr fix log tailing #bug !now` makes a task in the project with key HR
-  (capitals do not matter), type Bug fix, flagged, in Inbox. `#feature`, `#enhancement`,
-  `#bug` / `#bugfix` and `!now` can be anywhere in the line. With no key, the task goes
+- **Quick add.** `hr fix log tailing #bug` makes a task in the project with key HR
+  (capitals do not matter), type Bug fix, in Inbox. `#feature`, `#enhancement`,
+  or `#bug` / `#bugfix` can be anywhere in the line. With no key, the task goes
   into the open project, or else the first project. `Tab` puts the next project key at the
   start of the line (`Shift Tab` the one before). The page notes the new task's ID.
 - **Go to** finds views, projects (also archived ones) and tasks; there is also a search
   for the words. **Commands**: New project, and on a project screen Archive project.
 - `↑` `↓` choose, `Enter` runs, `Esc` closes. `Enter` goes to the task when the line is a
   task ID, also before the list shows the task (with no such task, it searches); it
-  makes the task when the line has a key, a tag or `!now`; otherwise it runs
+  makes the task when the line has a key or a tag; otherwise it runs
   the first view, project or command whose name matches, or else makes the task. A
   command runs only by its own name: `nl` goes to Nightlight, never archives it.
 

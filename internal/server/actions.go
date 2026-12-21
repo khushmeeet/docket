@@ -146,7 +146,7 @@ func (s *Server) createTask(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	line := r.FormValue("quick") // parses the form, so r.Form is filled
 	isQuick := r.Form.Has("quick")
-	key, title, typ, flag := r.FormValue("project"), r.FormValue("title"), store.Type(r.FormValue("type")), false
+	key, title, typ := r.FormValue("project"), r.FormValue("title"), store.Type(r.FormValue("type"))
 	if isQuick {
 		var t quick.Task
 		var err error
@@ -154,7 +154,7 @@ func (s *Server) createTask(w http.ResponseWriter, r *http.Request) {
 			s.serverError(w, r, err)
 			return
 		}
-		title, typ, flag = t.Title, store.Type(t.Type), t.Flag
+		title, typ = t.Title, store.Type(t.Type)
 	}
 	// refuse answers a refused task: the dialog opens again with the reason, or for the
 	// palette, which docket.js sends, the reason is the answer.
@@ -178,7 +178,7 @@ func (s *Server) createTask(w http.ResponseWriter, r *http.Request) {
 		refuse(&store.ValidationError{Field: "project", Msg: project.Name + " is archived. Restore it to add tasks."})
 		return
 	}
-	task, err := s.store.CreateTask(ctx, project.ID, title, typ, flag)
+	task, err := s.store.CreateTask(ctx, project.ID, title, typ)
 	var v *store.ValidationError
 	if errors.As(err, &v) {
 		refuse(err)

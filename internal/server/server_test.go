@@ -540,13 +540,13 @@ func TestQuickAdd(t *testing.T) {
 	post(t, ts, "/projects", url.Values{"name": {"Old"}, "key": {"OLD"}, "color": {"#A89F90"}})
 	post(t, ts, "/p/OLD/archive", nil)
 
-	// The key picks the project, in any case; the tags set the type and the flag, and leave the title.
-	code, loc := post(t, ts, "/tasks", url.Values{"quick": {"hr fix log tailing #bug !now"}, "project": {"NL"}, "back": {"/inbox"}})
+	// The key picks the project, in any case; the tag sets the type, and leaves the title.
+	code, loc := post(t, ts, "/tasks", url.Values{"quick": {"hr fix log tailing #bug"}, "project": {"NL"}, "back": {"/inbox"}})
 	if code != http.StatusSeeOther || !strings.HasPrefix(loc, "/inbox?") || !strings.Contains(loc, "made=HR-1") {
 		t.Fatalf("quick add: %d to %q", code, loc)
 	}
 	_, body := get(t, ts, "/p/HR/1")
-	wantContains(t, body, `<h3 class="panel-title">fix log tailing</h3>`, "Bug fix", `data-flagged="true"`, "Inbox")
+	wantContains(t, body, `<h3 class="panel-title">fix log tailing</h3>`, "Bug fix", `data-flagged="false"`, "Inbox")
 
 	// Without a key, the task goes into the project that the palette sends.
 	code, loc = post(t, ts, "/tasks", url.Values{"quick": {"invite friends"}, "project": {"NL"}, "back": {"/"}})

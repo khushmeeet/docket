@@ -45,7 +45,7 @@ func mustProject(t *testing.T, s *Store, name, key string) Project {
 
 func mustTask(t *testing.T, s *Store, p Project, title string) Task {
 	t.Helper()
-	task, err := s.CreateTask(context.Background(), p.ID, title, "", false)
+	task, err := s.CreateTask(context.Background(), p.ID, title, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -115,7 +115,7 @@ func TestTaskNumbersAreUnique(t *testing.T) {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			task, err := s.CreateTask(context.Background(), p.ID, "task", "", false)
+			task, err := s.CreateTask(context.Background(), p.ID, "task", "")
 			seqs[i], errs[i] = task.Seq, err
 		}()
 	}
@@ -140,7 +140,7 @@ func TestNewTaskDefaults(t *testing.T) {
 	if task.Ref() != "HR-1" || task.Title != "fix log tailing" || task.Status != StatusInbox || task.Type != TypeFeature || task.Flagged {
 		t.Fatalf("got %+v", task)
 	}
-	_, err := s.CreateTask(context.Background(), p.ID, "   ", "", false)
+	_, err := s.CreateTask(context.Background(), p.ID, "   ", "")
 	wantField(t, err, "title")
 }
 
@@ -269,7 +269,7 @@ func TestArchiveAndRestore(t *testing.T) {
 	if _, _, archive, _ := s.ViewCounts(ctx); archive != 1 {
 		t.Fatalf("archive count with the project archived: %d, want 1", archive)
 	}
-	if _, err := s.CreateTask(ctx, p.ID, "new", "", false); err == nil {
+	if _, err := s.CreateTask(ctx, p.ID, "new", ""); err == nil {
 		t.Fatal("made a task in an archived project")
 	}
 

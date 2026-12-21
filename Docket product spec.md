@@ -272,14 +272,13 @@ The user must be able to do all actions with the keyboard. Each screen shows its
 The user adds a task from the command palette in one line. The line starts with a project key, then the title.
 
 ```
-hr fix log tailing #bug !now
+hr fix log tailing #bug
 ```
 
 - The project key, for example `hr`, puts the task in that project. Capitals do not matter: hr finds HR.
 - With no project key, the task goes into the open project. If no project is open, it goes into the first project in the sidebar.
 - `#feature`, `#enhancement`, or `#bug` sets the type. With no type, the task is a Feature.
-- `!now` sets the flag.
-- The new task goes into Inbox. A flag does not change the status.
+- The new task goes into Inbox, with no flag. The f key sets the flag.
 
 ## Visual design
 
@@ -452,7 +451,7 @@ These questions were open before version 1. They now have answers.
 - Hosting: Fly.io on a private address, with no sign-in.
 - A task with no project key goes into the open project, or else into the first project.
 - A new task with no type is a Feature.
-- `#bug` and `!now` stay in quick add.
+- `#bug` stays in quick add. `!now`, which set the flag, is removed. It can come back later if the user needs it.
 - Done tasks do not move to the archive automatically. The user archives them.
 - The order of the projects in the sidebar is the order in which the user made them. The user cannot change it.
 - A task can move to a different project. It gets a new ID, and the old ID stops working.

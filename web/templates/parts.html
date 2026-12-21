@@ -256,10 +256,10 @@
 <input id="palette-input" type="text" autocomplete="off" spellcheck="false" role="combobox" aria-expanded="true" aria-controls="palette-list" aria-autocomplete="list" placeholder="{{if .Projects}}A command, or a new task: {{(index .Projects 0).Key | lower}} fix the login #bug{{else}}A command{{end}}" data-placeholder-task="{{if .Projects}}{{(index .Projects 0).Key | lower}} fix the login #bug{{else}}Make a project first{{end}}" data-placeholder-project="Project name, for example Nightlight" data-palette-input>
 <kbd class="kbd">esc</kbd>
 </div>
-<p class="palette-hint" data-palette-hint>{{if .Projects}}Start with a project key, or press <kbd class="kbd">tab</kbd> to pick one. <code>#bug</code> or <code>#enhancement</code> sets the type, <code>!now</code> flags it.{{else}}Make a project first. Each task is in one project.{{end}}</p>
+<p class="palette-hint" data-palette-hint>{{if .Projects}}Start with a project key, or press <kbd class="kbd">tab</kbd> to pick one. <code>#bug</code> or <code>#enhancement</code> sets the type.{{else}}Make a project first. Each task is in one project.{{end}}</p>
 {{/* The hint for each mode of the palette: all (commands, places and a new task), task and project. */}}
-<template data-hint="all">{{if .Projects}}Start with a project key, or press <kbd class="kbd">tab</kbd> to pick one. <code>#bug</code> or <code>#enhancement</code> sets the type, <code>!now</code> flags it.{{else}}Make a project first. Each task is in one project.{{end}}</template>
-<template data-hint="task">{{if .Projects}}Type the title. Start with a project key, or press <kbd class="kbd">tab</kbd> to pick one; without one, the task goes into {{with .NewTaskKey}}{{.}}{{end}}. <code>#bug</code> or <code>#enhancement</code> sets the type, <code>!now</code> flags it.{{else}}Make a project first. Each task is in one project.{{end}}</template>
+<template data-hint="all">{{if .Projects}}Start with a project key, or press <kbd class="kbd">tab</kbd> to pick one. <code>#bug</code> or <code>#enhancement</code> sets the type.{{else}}Make a project first. Each task is in one project.{{end}}</template>
+<template data-hint="task">{{if .Projects}}Type the title. Start with a project key, or press <kbd class="kbd">tab</kbd> to pick one; without one, the task goes into {{with .NewTaskKey}}{{.}}{{end}}. <code>#bug</code> or <code>#enhancement</code> sets the type.{{else}}Make a project first. Each task is in one project.{{end}}</template>
 <template data-hint="project">Type the name. Docket makes the key for task IDs from it; to choose the key, put it in brackets: <code>Nightlight (NL)</code>. The project gets the next free color, and Edit project changes it.</template>
 <div id="palette-list" class="palette-list" role="listbox" aria-label="Results" data-palette-list></div>
 <div class="palette-foot">
@@ -278,7 +278,6 @@
 {{range .AllProjects}}<div class="opt" role="option" data-group="goto" data-id="project:{{.Key}}" data-href="/p/{{.Key}}" data-key="{{.Key}}" data-name="{{.Name}}"{{if .Archived}} data-archived{{end}} data-match="project {{.Name}} {{.Key}}"><span class="dot" style="background: {{.Color}}; margin: 0 4px 0 3px" aria-hidden="true"></span><span class="grow">Project: {{.Name}}</span>{{if .Archived}}<span class="label">Archived</span>{{end}}</div>
 {{end}}
 <span data-icon="plus">{{plusIcon}}</span>
-<span data-icon="flag">{{flagIcon}}</span>
 <span data-icon="search">{{searchIcon}}</span>
 </template>
 </dialog>

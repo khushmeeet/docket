@@ -85,7 +85,7 @@ func makeTask(ctx context.Context, tx pgx.Tx, projectID int64, body string, n in
 	if err != nil {
 		return "", "", invalid("line", "%s", err.Error())
 	}
-	ref, err := insertTask(ctx, tx, projectID, plan.Title, Type(plan.Type), false)
+	ref, err := insertTask(ctx, tx, projectID, plan.Title, Type(plan.Type))
 	if err != nil {
 		return "", "", err
 	}
