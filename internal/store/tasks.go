@@ -9,7 +9,12 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-const maxTitleLen = 200
+const (
+	maxTitleLen = 200
+	// maxBodyLen keeps a description well below the 1 MB that PostgreSQL allows for the
+	// search vector, which holds each word up to two times.
+	maxBodyLen = 50_000
+)
 
 // taskSelect gives every task column but the body, with its project and checklist counts.
 const taskSelect = `
@@ -133,14 +138,14 @@ func checkTitle(title string) (string, error) {
 	return title, nil
 }
 
-// CreateTask adds a task to the Inbox of a project, with a flag if flagged. The task
-// gets the next number of the project in the same statement that increases it, so two
-// tasks cannot get one number.
-func (s *Store) CreateTask(ctx context.Context, projectID int64, title string, typ Type, flagged bool) (Task, error) {
+// CreateTask adds a task to the Inbox of a project. The task gets the next
+// number of the project in the same statement that increases it, so two tasks cannot
+// get one number.
+func (s *Store) CreateTask(ctx context.Context, projectID int64, title string, typ Type) (Task, error) {
 	var ref string
 	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
 		var err error
-		ref, err = insertTask(ctx, tx, projectID, title, typ, flagged)
+		ref, err = insertTask(ctx, tx, projectID, title, typ)
 		return err
 	})
 	if err != nil {
@@ -150,7 +155,7 @@ func (s *Store) CreateTask(ctx context.Context, projectID int64, title string, t
 }
 
 // insertTask adds a task to the Inbox of a project in tx, and gives its ID.
-func insertTask(ctx context.Context, tx pgx.Tx, projectID int64, title string, typ Type, flagged bool) (string, error) {
+func insertTask(ctx context.Context, tx pgx.Tx, projectID int64, title string, typ Type) (string, error) {
 	title, err := checkTitle(title)
 	if err != nil {
 		return "", err
@@ -171,8 +176,8 @@ func insertTask(ctx context.Context, tx pgx.Tx, projectID int64, title string, t
 	if err != nil {
 		return "", err
 	}
-	_, err = tx.Exec(ctx, `INSERT INTO tasks (project_id, seq, title, type, flagged) VALUES ($1, $2, $3, $4::task_type, $5)`,
-		projectID, seq, title, string(typ), flagged)
+	_, err = tx.Exec(ctx, `INSERT INTO tasks (project_id, seq, title, type) VALUES ($1, $2, $3, $4::task_type)`,
+		projectID, seq, title, string(typ))
 	return Task{ProjectKey: key, Seq: seq}.Ref(), err
 }
 
@@ -202,6 +207,32 @@ func (s *Store) SetType(ctx context.Context, taskID int64, typ Type) error {
 		return invalid("type", "Pick a type.")
 	}
 	return s.exec(ctx, `UPDATE tasks SET type = $2::task_type, updated_at = now() WHERE id = $1`, taskID, string(typ))
+}
+
+// MoveTask moves the task to a different project, and gives its new ID: the next number
+// of that project. The status, the flag and all the rest stay. The old ID no longer
+// finds the task, and its number is not used again.
+func (s *Store) MoveTask(ctx context.Context, taskID, projectID int64) (string, error) {
+	var ref string
+	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
+		var key string
+		var seq int
+		err := tx.QueryRow(ctx, `UPDATE projects SET next_seq = next_seq + 1
+			WHERE id = $1 AND archived_at IS NULL RETURNING next_seq - 1, key`, projectID).Scan(&seq, &key)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return invalid("project", "Pick a project that is not archived.")
+		}
+		if err != nil {
+			return err
+		}
+		tag, err := tx.Exec(ctx, `UPDATE tasks SET project_id = $2, seq = $3, updated_at = now() WHERE id = $1`, taskID, projectID, seq)
+		if err == nil && tag.RowsAffected() == 0 {
+			return ErrNotFound
+		}
+		ref = Task{ProjectKey: key, Seq: seq}.Ref()
+		return err
+	})
+	return ref, err
 }
 
 // SetFlag sets or removes the flag. The status does not change.
@@ -238,6 +269,9 @@ func (s *Store) UpdateTask(ctx context.Context, taskID int64, title, body string
 		return err
 	}
 	body = strings.TrimSpace(strings.ReplaceAll(body, "\r\n", "\n"))
+	if utf8.RuneCountInString(body) > maxBodyLen {
+		return invalid("body", "A description has %d characters or fewer.", maxBodyLen)
+	}
 	return pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
 		tag, err := tx.Exec(ctx, `UPDATE tasks SET title = $2, body = $3, updated_at = now() WHERE id = $1`, taskID, title, body)
 		if err != nil {

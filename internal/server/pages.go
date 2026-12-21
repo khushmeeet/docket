@@ -109,6 +109,7 @@ type projectData struct {
 	Groups   []statusGroup // Inbox, Doing, To do, and Done when ShowDone
 	ShowDone bool
 	Panel    *store.Task
+	Desc     template.HTML // the description of the open task, as formatted text
 	Edit     bool
 	Selected string // the task ID of the selected row
 }
@@ -179,6 +180,24 @@ func (s *Server) panelTask(w http.ResponseWriter, r *http.Request, project store
 	return &t, true
 }
 
+// description gives the description of a task as formatted text. It answers the request
+// itself, and gives ok false, when that fails.
+func (s *Server) description(w http.ResponseWriter, r *http.Request, t *store.Task) (template.HTML, bool) {
+	src := []byte(t.Body)
+	root := notes.ParseDescription(src)
+	refs, err := s.store.NoteRefs(r.Context(), notes.Refs(root))
+	if err != nil {
+		s.serverError(w, r, err)
+		return "", false
+	}
+	out, err := renderDescription(src, root, refs)
+	if err != nil {
+		s.serverError(w, r, err)
+		return "", false
+	}
+	return out, true
+}
+
 // projectPage is the project list. With a task number in the path, the task panel is open.
 func (s *Server) projectPage(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
@@ -193,6 +212,9 @@ func (s *Server) projectPage(w http.ResponseWriter, r *http.Request) {
 	if d.Panel != nil {
 		d.Edit = r.URL.Query().Get("edit") == "1"
 		d.Selected = d.Panel.Ref()
+		if d.Desc, ok = s.description(w, r, d.Panel); !ok {
+			return
+		}
 	}
 
 	tasks, err := s.store.ProjectTasks(ctx, project.ID, d.ShowDone)
@@ -230,6 +252,7 @@ type boardData struct {
 	Columns  []boardColumn
 	AllDone  bool
 	Panel    *store.Task
+	Desc     template.HTML // the description of the open task, as formatted text
 	Edit     bool
 	Selected string // the task ID of the open task, whose card is selected
 }
@@ -251,6 +274,9 @@ func (s *Server) boardPage(w http.ResponseWriter, r *http.Request) {
 	if d.Panel != nil {
 		d.Edit = r.URL.Query().Get("edit") == "1"
 		d.Selected = d.Panel.Ref()
+		if d.Desc, ok = s.description(w, r, d.Panel); !ok {
+			return
+		}
 	}
 
 	open, err := s.store.ProjectTasks(ctx, project.ID, false)

@@ -45,7 +45,7 @@ func mustProject(t *testing.T, s *Store, name, key string) Project {
 
 func mustTask(t *testing.T, s *Store, p Project, title string) Task {
 	t.Helper()
-	task, err := s.CreateTask(context.Background(), p.ID, title, "", false)
+	task, err := s.CreateTask(context.Background(), p.ID, title, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -115,7 +115,7 @@ func TestTaskNumbersAreUnique(t *testing.T) {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			task, err := s.CreateTask(context.Background(), p.ID, "task", "", false)
+			task, err := s.CreateTask(context.Background(), p.ID, "task", "")
 			seqs[i], errs[i] = task.Seq, err
 		}()
 	}
@@ -140,7 +140,7 @@ func TestNewTaskDefaults(t *testing.T) {
 	if task.Ref() != "HR-1" || task.Title != "fix log tailing" || task.Status != StatusInbox || task.Type != TypeFeature || task.Flagged {
 		t.Fatalf("got %+v", task)
 	}
-	_, err := s.CreateTask(context.Background(), p.ID, "   ", "", false)
+	_, err := s.CreateTask(context.Background(), p.ID, "   ", "")
 	wantField(t, err, "title")
 }
 
@@ -269,7 +269,7 @@ func TestArchiveAndRestore(t *testing.T) {
 	if _, _, archive, _ := s.ViewCounts(ctx); archive != 1 {
 		t.Fatalf("archive count with the project archived: %d, want 1", archive)
 	}
-	if _, err := s.CreateTask(ctx, p.ID, "new", "", false); err == nil {
+	if _, err := s.CreateTask(ctx, p.ID, "new", ""); err == nil {
 		t.Fatal("made a task in an archived project")
 	}
 
@@ -635,5 +635,100 @@ func TestSearch(t *testing.T) {
 	r, _ = s.Search(ctx, SearchQuery{Text: "   "})
 	if r.Total != 0 || r.Hits != nil {
 		t.Errorf("empty: %+v", r)
+	}
+}
+
+// A task that moves gets the next number of its new project and keeps the rest. Its old
+// ID finds nothing, and no other task gets it.
+func TestMoveTask(t *testing.T) {
+	s := testStore(t)
+	ctx := context.Background()
+	nl, hr := mustProject(t, s, "Nightlight", "NL"), mustProject(t, s, "hearth", "HR")
+	mustTask(t, s, hr, "log tailing")
+	task := mustTask(t, s, nl, "restart service")
+	if err := s.UpdateTask(ctx, task.ID, "restart service", "by hand", []Step{{Text: "one"}}); err != nil {
+		t.Fatal(err)
+	}
+	_ = s.SetStatus(ctx, task.ID, StatusDoing)
+	_ = s.SetFlag(ctx, task.ID, true)
+
+	if ref, err := s.MoveTask(ctx, task.ID, hr.ID); err != nil || ref != "HR-2" {
+		t.Fatalf("got %q, %v, want HR-2", ref, err)
+	}
+	got, err := s.GetTask(ctx, "HR-2")
+	if err != nil || got.ID != task.ID || got.ProjectName != "hearth" {
+		t.Fatalf("got %+v, %v", got, err)
+	}
+	if got.Status != StatusDoing || !got.Flagged || got.Body != "by hand" || len(got.Checklist) != 1 {
+		t.Fatalf("the move changed the task: %+v", got)
+	}
+	if _, err := s.GetTask(ctx, "NL-1"); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("the old ID gives %v, want not found", err)
+	}
+
+	// The old number is not used again, and the key of the emptied project stays locked.
+	if next := mustTask(t, s, nl, "new"); next.Ref() != "NL-2" {
+		t.Fatalf("next task is %s, want NL-2", next.Ref())
+	}
+	_, err = s.UpdateProject(ctx, nl.ID, "Nightlight", "NT", nl.Color)
+	wantField(t, err, "key")
+
+	// A move into an archived project, or of no task, changes nothing.
+	_ = s.ArchiveProject(ctx, nl.ID)
+	_, err = s.MoveTask(ctx, task.ID, nl.ID)
+	wantField(t, err, "project")
+	if _, err := s.MoveTask(ctx, 999, hr.ID); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("move of no task: %v", err)
+	}
+	if next := mustTask(t, s, hr, "after"); next.Ref() != "HR-3" {
+		t.Fatalf("a refused move used a number: next is %s, want HR-3", next.Ref())
+	}
+}
+
+// Moves into one project at the same time each get their own number.
+func TestMoveTasksAtTheSameTime(t *testing.T) {
+	s := testStore(t)
+	ctx := context.Background()
+	nl, hr := mustProject(t, s, "Nightlight", "NL"), mustProject(t, s, "hearth", "HR")
+	const n = 10
+	refs, errs := make([]string, n), make([]error, n)
+	var wg sync.WaitGroup
+	for i := range n {
+		task := mustTask(t, s, nl, "task")
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			refs[i], errs[i] = s.MoveTask(ctx, task.ID, hr.ID)
+		}()
+	}
+	wg.Wait()
+	if err := errors.Join(errs...); err != nil {
+		t.Fatal(err)
+	}
+	slices.Sort(refs)
+	if len(slices.Compact(refs)) != n {
+		t.Fatalf("a number was given twice: %v", refs)
+	}
+}
+
+func TestDescriptionLimit(t *testing.T) {
+	s := testStore(t)
+	ctx := context.Background()
+	task := mustTask(t, s, mustProject(t, s, "Nightlight", "NL"), "long")
+
+	// Many different words with letters of 4 bytes: the search vector still has room.
+	var b strings.Builder
+	for i := 0; b.Len() < 4*maxBodyLen; i++ {
+		b.WriteRune(rune(0x20000 + i%200))
+		b.WriteRune(rune(0x20000 + i/200))
+		b.WriteByte(' ')
+	}
+	full := string([]rune(b.String())[:maxBodyLen-1]) + "x"
+	if err := s.UpdateTask(ctx, task.ID, "long", full, nil); err != nil {
+		t.Fatalf("a description at the limit: %v", err)
+	}
+	wantField(t, s.UpdateTask(ctx, task.ID, "long", full+"x", nil), "body")
+	if got, _ := s.GetTask(ctx, "NL-1"); got.Body != full {
+		t.Fatal("the refused save changed the description")
 	}
 }

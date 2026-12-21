@@ -17,11 +17,12 @@
 <span><kbd class="kbd">↵</kbd> open</span>
 <span><kbd class="kbd">s</kbd> status</span>
 <span><kbd class="kbd">t</kbd> type</span>
+<span><kbd class="kbd">p</kbd> project</span>
 <span><kbd class="kbd">f</kbd> flag</span>
 <span><kbd class="kbd">c</kbd> new task</span>
 <span><kbd class="kbd">v</kbd> next view</span>
 </div>
 </section>
-{{with $d.Panel}}{{template "task-panel" dict "T" . "Edit" $d.Edit "URI" $.URI "Base" (printf "/p/%s" .ProjectKey) "Done" $d.ShowDone}}{{end}}
+{{with $d.Panel}}{{template "task-panel" dict "T" . "Edit" $d.Edit "URI" $.URI "Base" (printf "/p/%s" .ProjectKey) "Done" $d.ShowDone "Projects" $.Projects "Desc" $d.Desc}}{{end}}
 </main>
 {{end}}

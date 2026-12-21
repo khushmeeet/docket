@@ -54,7 +54,7 @@ Docket has two main objects: projects and tasks. Each task is in one project and
 | --- | --- |
 | Project | A group of tasks for one area of work, for example Nightlight. A project has a name, a key, and a color. The key has 2 to 4 capital letters or digits and starts with a letter, for example NL. |
 | Task | One item of work. A task has a title, a type, a description, a status, and a checklist. |
-| Task ID | The project key and a number, for example NL-14. The number increases by 1 for each new task in the project. The ID does not change. |
+| Task ID | The project key and a number, for example NL-14. The number increases by 1 for each new task in the project. The ID changes only when the task moves to a different project. |
 | Type | The kind of work in a task: Feature, Enhancement, or Bug fix. Each task has one type. |
 | Status | The state of a task. There are four statuses: Inbox, To do, Doing, and Done. |
 | Notes | One Markdown page for each project, for plans, ideas, and bugs. A line in the notes can become a task. |
@@ -76,6 +76,16 @@ The usual path of a task is Inbox, To do, Doing, and Done. The user can change a
 *Diagram: The usual path of a task is Inbox, To do, Doing, Done (status flow · 4 statuses)*
 
 A task can also move back, for example from Doing to To do.
+
+### Move to a different project
+
+The user can move a task to a different project, for example when quick add put it in the incorrect one.
+
+- The task gets a new ID: the next number of the new project. For example, NL-14 becomes HR-3.
+- The title, the type, the description, the status, the flag, and the checklist do not change.
+- The old ID stops working. Links and notes that contain it do not change, and do not find the task. Docket does not use the old number again.
+- If the task moves back, it gets a new number.
+- A task cannot move to an archived project.
 
 ### Types
 
@@ -127,7 +137,7 @@ The Inbox screen shows the tasks with the Inbox status, from all projects. It us
 
 - The tasks are in groups, one group for each project, in the order of the sidebar. Each group shows its number of tasks.
 - There is no filter. Each row shows the status, the task ID, the title, and the type.
-- The user sorts each task with the keys: s changes the status, t changes the type, and f sets the flag.
+- The user sorts each task with the keys: s changes the status, t changes the type, p changes the project, and f sets the flag.
 - A task that leaves the Inbox status leaves this screen.
 
 ### Project list
@@ -168,8 +178,8 @@ Each project has one Notes page. The user writes plans, ideas, and bugs on it, a
 The task panel opens at the right of the project list. It has a fixed width of approximately 400 px and goes from the top to the bottom of the window.
 
 - The top line shows the task ID and a Close button.
-- Under it are the title, a Status button, and a Type button.
-- The description is under the buttons. It uses Markdown.
+- Under it are the title, a Status button, a Type button, and a Project button. The Project button moves the task to a different project. The panel then shows the task in that project.
+- The description is under the buttons. It uses Markdown. It has a maximum of 50,000 characters. A task ID in square brackets, for example \[NL-11\], shows as a chip, as in the notes. A click on the chip opens the task.
 - The checklist is under the description. A click on a box marks the step as done. The task row shows the progress, for example “2 of 4”.
 - The e key starts edit mode for the title, the description, and the checklist. In edit mode, Enter at the end of a step adds a step below it. Backspace in an empty step removes the step. Esc ends edit mode.
 - The bottom line stays at the bottom of the panel. It shows the keyboard shortcuts and the Archive button.
@@ -211,7 +221,7 @@ The + button next to Projects in the sidebar opens the command palette for a new
 - Keys of archived projects stay in use, because a restored project needs its key. The database also keeps each key unique.
 - The key cannot change after the project has its first task. Because of this, the task IDs and the task links in notes stay correct.
 - Color: one of eight colors. The color shows as the dot in the sidebar and in task rows.
-- Create project (⌘Enter) makes the project and opens its project list. When step 3 of the release plan adds the Notes page, it opens the Notes page. Esc or Cancel closes the dialog.
+- Create project (⌘Enter) makes the project and opens its Notes page. Esc or Cancel closes the dialog.
 
 ### Edit and archive a project
 
@@ -247,6 +257,7 @@ The user must be able to do all actions with the keyboard. Each screen shows its
 | j, k | Move the selection down or up | Lists, notes |
 | s | Change the status of the selected task | Lists, board, task panel |
 | t | Change the type of the selected task | Lists, board, task panel |
+| p | Move the selected task to a different project | Lists, board, task panel |
 | f | Set or remove the flag | Lists, board |
 | e | Edit the open task or the notes | Task panel, notes |
 | ⌘Enter | Make a task from the selected line | Notes |
@@ -261,13 +272,13 @@ The user must be able to do all actions with the keyboard. Each screen shows its
 The user adds a task from the command palette in one line. The line starts with a project key, then the title.
 
 ```
-hr fix log tailing #bug !now
+hr fix log tailing #bug
 ```
 
 - The project key, for example `hr`, puts the task in that project. Capitals do not matter: hr finds HR.
+- With no project key, the task goes into the open project. If no project is open, it goes into the first project in the sidebar.
 - `#feature`, `#enhancement`, or `#bug` sets the type. With no type, the task is a Feature.
-- `!now` sets the flag.
-- The new task goes into Inbox. A flag does not change the status.
+- The new task goes into Inbox, with no flag. The f key sets the flag.
 
 ## Visual design
 
@@ -310,7 +321,7 @@ Docket is one Go binary that serves the full product. The HTML templates, CSS, J
 | Styles | A copy of bevel.css with its version in the file name, for example bevel-0.7.0.css. One small file, docket.css, holds the styles that only Docket uses. |
 | Data | PostgreSQL. The binary applies its schema changes (migrations) when it starts. |
 | Search | PostgreSQL full-text search: a tsvector column with a GIN index on the task titles and descriptions. |
-| Hosting | The hearth server of the user. Access is through Tailscale. Version 1 has no sign-in. |
+| Hosting | Fly.io, on a private address only. The app has no public IP address. Access is through the Fly private network (WireGuard). Version 1 has no sign-in. The binary can also run on a home server behind Tailscale. |
 
 ### Database tables
 
@@ -392,6 +403,8 @@ Docket must be fast, it must be accessible, and it must keep the data safe. It m
 ### Data safety
 
 - Docket does not delete tasks or projects. The Archive button moves them out of the main screens.
+- Docket does not archive done tasks automatically. The user archives them.
+- Notes do not save over a change from a different tab. A task has no such check: the last save stays.
 - A daily pg\_dump backup must copy the database to a second disk or server.
 - The user must be able to export all data to one JSON file.
 
@@ -431,10 +444,18 @@ After version 1, these items are possible:
 - A git hook that moves a task to Done when a commit message says “fixes NL-14”.
 - A move of the Docket tables into their own schema in the personal Postgres database, if that project starts.
 
-## Open questions
+## Decisions
 
-- [ ] Is hearth with Tailscale and no sign-in correct for hosting?
-- [ ] Which project gets a task that the user adds with no project key?
-- [ ] Is Feature the correct type for a new task with no type?
-- [ ] Do `#bug` and `!now` stay in quick add, or does quick add use a different syntax?
-- [ ] Must Done tasks move to the archive automatically after some time?
+These questions were open before version 1. They now have answers.
+
+- Hosting: Fly.io on a private address, with no sign-in.
+- A task with no project key goes into the open project, or else into the first project.
+- A new task with no type is a Feature.
+- `#bug` stays in quick add. `!now`, which set the flag, is removed. It can come back later if the user needs it.
+- Done tasks do not move to the archive automatically. The user archives them.
+- The order of the projects in the sidebar is the order in which the user made them. The user cannot change it.
+- A task can move to a different project. It gets a new ID, and the old ID stops working.
+
+## Open work
+
+- [ ] Measure the speed with 10,000 tasks. See “Speed”.

@@ -54,6 +54,7 @@
 
 {{/* The task panel, at the right of the project list or the board. dict: T the task, Edit for edit mode,
      URI this page, Base the screen without the task (/p/KEY or /p/KEY/board), Done when that screen shows all done tasks.
+     Desc the formatted description, Projects the projects that the task can move to.
      Close, Cancel and Archive go back to Base, and every link keeps ?done=1. */}}
 {{define "task-panel"}}{{$t := .T}}
 <div class="panel-resize" role="separator" aria-orientation="vertical" aria-label="Task panel width" title="Drag to change the width. Double-click for the usual width." tabindex="0" data-panel-resize></div>
@@ -82,15 +83,16 @@
 <div class="panel-actions">
 {{template "status-menu" dict "T" $t "URI" $.URI}}
 {{template "type-menu" dict "T" $t "URI" $.URI}}
+{{template "project-menu" dict "T" $t "URI" $.URI "Projects" $.Projects}}
 </div>
-{{if $t.Body}}<div class="panel-desc md">{{markdown $t.Body}}</div>{{else}}<p class="panel-desc muted">No description. Press <kbd class="kbd">e</kbd> to add one.</p>{{end}}
+{{if $t.Body}}<div class="panel-desc md">{{.Desc}}</div>{{else}}<p class="panel-desc muted">No description. Press <kbd class="kbd">e</kbd> to add one.</p>{{end}}
 {{if $t.Checklist}}
 <div class="checklist">
 {{range $t.Checklist}}<label class="checkbox"><input type="checkbox" data-check="{{.ID}}"{{if .Done}} checked{{end}}>{{.Text}}</label>{{end}}
 </div>
 {{end}}
 <div class="panel-foot">
-<span><kbd class="kbd">s</kbd> status <kbd class="kbd">t</kbd> type <kbd class="kbd">f</kbd> flag <kbd class="kbd">e</kbd> edit</span>
+<span><kbd class="kbd">s</kbd> status <kbd class="kbd">t</kbd> type <kbd class="kbd">p</kbd> project <kbd class="kbd">f</kbd> flag <kbd class="kbd">e</kbd> edit</span>
 <a href="{{.Base}}/{{$t.Seq}}?edit=1{{if .Done}}&amp;done=1{{end}}" class="btn btn-small" data-edit-link>Edit</a>
 {{if $t.Archived}}
 <form method="post" action="/t/{{$t.Ref}}/restore" class="inline-form"><input type="hidden" name="back" value="{{$.URI}}"><button type="submit" class="btn btn-small">Restore</button></form>
@@ -203,13 +205,14 @@
 </dialog>
 {{end}}
 
-{{/* docket.js copies these into the menu that s and t open on a selected row. */}}
+{{/* docket.js copies these into the menu that s, t and p open on a selected row. */}}
 {{define "menus"}}
 <template id="menu-status">{{range $i, $s := statuses}}<button type="button" class="opt" role="menuitemradio" data-value="{{$s}}">{{statusGlyph $s}}<span class="grow">{{$s.Label}}</span><kbd class="kbd">{{inc $i}}</kbd></button>{{end}}</template>
 <template id="menu-type">{{range $i, $t := types}}<button type="button" class="opt" role="menuitemradio" data-value="{{$t}}"><span class="grow">{{$t.Label}}</span><span class="type-swatch type-{{$t}}" aria-hidden="true"></span><kbd class="kbd">{{inc $i}}</kbd></button>{{end}}</template>
+<template id="menu-project">{{range $i, $p := .Projects}}<button type="button" class="opt" role="menuitemradio" data-value="{{$p.Key}}"><span class="dot" style="background: {{$p.Color}}" aria-hidden="true"></span><span class="grow">{{$p.Name}}</span>{{if lt $i 9}}<kbd class="kbd">{{inc $i}}</kbd>{{end}}</button>{{end}}</template>
 {{end}}
 
-{{/* The Status and Type buttons of the task panel. They are plain forms in a details element. */}}
+{{/* The Status, Type and Project buttons of the task panel. They are plain forms in a details element. */}}
 {{define "status-menu"}}{{$t := .T}}
 <details class="menu-wrap">
 <summary class="btn" aria-label="Status: {{$t.Status.Label}}">{{statusGlyph $t.Status}}{{$t.Status.Label}}{{chevron}}</summary>
@@ -230,6 +233,17 @@
 </details>
 {{end}}
 
+{{/* Moves the task to a different project, where it gets a new ID. */}}
+{{define "project-menu"}}{{$t := .T}}
+<details class="menu-wrap">
+<summary class="btn" aria-label="Project: {{$t.ProjectName}}"><span class="dot" style="background: {{$t.ProjectColor}}" aria-hidden="true"></span><span class="menu-name">{{$t.ProjectName}}</span>{{chevron}}</summary>
+<form method="post" action="/t/{{$t.Ref}}/project" class="menu menu-projects" role="menu">
+<input type="hidden" name="back" value="{{.URI}}">
+{{range $i, $p := .Projects}}<button type="submit" name="project" value="{{$p.Key}}" class="opt{{if eq $p.ID $t.ProjectID}} is-active{{end}}" role="menuitemradio" aria-checked="{{eq $p.ID $t.ProjectID}}"><span class="dot" style="background: {{$p.Color}}" aria-hidden="true"></span><span class="grow">{{$p.Name}}</span>{{if lt $i 9}}<kbd class="kbd">{{inc $i}}</kbd>{{end}}</button>{{end}}
+</form>
+</details>
+{{end}}
+
 {{/* The command palette. ⌘K, ⇧⌘P, c and the New task button open it. The text box runs
      commands and adds tasks. docket.js builds the list from the options in the template:
      the Create option for a quick-add line, the commands, and Go to for views and
@@ -242,10 +256,10 @@
 <input id="palette-input" type="text" autocomplete="off" spellcheck="false" role="combobox" aria-expanded="true" aria-controls="palette-list" aria-autocomplete="list" placeholder="{{if .Projects}}A command, or a new task: {{(index .Projects 0).Key | lower}} fix the login #bug{{else}}A command{{end}}" data-placeholder-task="{{if .Projects}}{{(index .Projects 0).Key | lower}} fix the login #bug{{else}}Make a project first{{end}}" data-placeholder-project="Project name, for example Nightlight" data-palette-input>
 <kbd class="kbd">esc</kbd>
 </div>
-<p class="palette-hint" data-palette-hint>{{if .Projects}}Start with a project key, or press <kbd class="kbd">tab</kbd> to pick one. <code>#bug</code> or <code>#enhancement</code> sets the type, <code>!now</code> flags it.{{else}}Make a project first. Each task is in one project.{{end}}</p>
+<p class="palette-hint" data-palette-hint>{{if .Projects}}Start with a project key, or press <kbd class="kbd">tab</kbd> to pick one. <code>#bug</code> or <code>#enhancement</code> sets the type.{{else}}Make a project first. Each task is in one project.{{end}}</p>
 {{/* The hint for each mode of the palette: all (commands, places and a new task), task and project. */}}
-<template data-hint="all">{{if .Projects}}Start with a project key, or press <kbd class="kbd">tab</kbd> to pick one. <code>#bug</code> or <code>#enhancement</code> sets the type, <code>!now</code> flags it.{{else}}Make a project first. Each task is in one project.{{end}}</template>
-<template data-hint="task">{{if .Projects}}Type the title. Start with a project key, or press <kbd class="kbd">tab</kbd> to pick one; without one, the task goes into {{with .NewTaskKey}}{{.}}{{end}}. <code>#bug</code> or <code>#enhancement</code> sets the type, <code>!now</code> flags it.{{else}}Make a project first. Each task is in one project.{{end}}</template>
+<template data-hint="all">{{if .Projects}}Start with a project key, or press <kbd class="kbd">tab</kbd> to pick one. <code>#bug</code> or <code>#enhancement</code> sets the type.{{else}}Make a project first. Each task is in one project.{{end}}</template>
+<template data-hint="task">{{if .Projects}}Type the title. Start with a project key, or press <kbd class="kbd">tab</kbd> to pick one; without one, the task goes into {{with .NewTaskKey}}{{.}}{{end}}. <code>#bug</code> or <code>#enhancement</code> sets the type.{{else}}Make a project first. Each task is in one project.{{end}}</template>
 <template data-hint="project">Type the name. Docket makes the key for task IDs from it; to choose the key, put it in brackets: <code>Nightlight (NL)</code>. The project gets the next free color, and Edit project changes it.</template>
 <div id="palette-list" class="palette-list" role="listbox" aria-label="Results" data-palette-list></div>
 <div class="palette-foot">
@@ -264,7 +278,6 @@
 {{range .AllProjects}}<div class="opt" role="option" data-group="goto" data-id="project:{{.Key}}" data-href="/p/{{.Key}}" data-key="{{.Key}}" data-name="{{.Name}}"{{if .Archived}} data-archived{{end}} data-match="project {{.Name}} {{.Key}}"><span class="dot" style="background: {{.Color}}; margin: 0 4px 0 3px" aria-hidden="true"></span><span class="grow">Project: {{.Name}}</span>{{if .Archived}}<span class="label">Archived</span>{{end}}</div>
 {{end}}
 <span data-icon="plus">{{plusIcon}}</span>
-<span data-icon="flag">{{flagIcon}}</span>
 <span data-icon="search">{{searchIcon}}</span>
 </template>
 </dialog>

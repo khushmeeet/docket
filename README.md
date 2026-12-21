@@ -23,6 +23,15 @@ adds the Notes page at `/p/KEY/notes`: one Markdown page for each project, where
   since, in another tab for example, Docket refuses it rather than overwrite them.
 - A new project opens on its Notes page.
 
+A task ID in square brackets, for example `[NL-11]`, also shows as a chip in a task's
+description.
+
+## Move a task to a different project
+
+`p`, or the Project button in the task panel, moves a task. It gets the next number of
+its new project, so `NL-14` becomes `HR-3`, and keeps everything else. The old ID stops
+working: links and notes that name it no longer find the task. The number is not used again.
+
 ## Search
 
 - `/` or the Search button opens `/search`. Results show while you type: each word
@@ -50,16 +59,16 @@ the only way to make tasks and projects:
 
 With all commands, one text box does this:
 
-- **Quick add.** `hr fix log tailing #bug !now` makes a task in the project with key HR
-  (capitals do not matter), type Bug fix, flagged, in Inbox. `#feature`, `#enhancement`,
-  `#bug` / `#bugfix` and `!now` can be anywhere in the line. With no key, the task goes
+- **Quick add.** `hr fix log tailing #bug` makes a task in the project with key HR
+  (capitals do not matter), type Bug fix, in Inbox. `#feature`, `#enhancement`,
+  or `#bug` / `#bugfix` can be anywhere in the line. With no key, the task goes
   into the open project, or else the first project. `Tab` puts the next project key at the
   start of the line (`Shift Tab` the one before). The page notes the new task's ID.
 - **Go to** finds views, projects (also archived ones) and tasks; there is also a search
   for the words. **Commands**: New project, and on a project screen Archive project.
 - `↑` `↓` choose, `Enter` runs, `Esc` closes. `Enter` goes to the task when the line is a
   task ID, also before the list shows the task (with no such task, it searches); it
-  makes the task when the line has a key, a tag or `!now`; otherwise it runs
+  makes the task when the line has a key or a tag; otherwise it runs
   the first view, project or command whose name matches, or else makes the task. A
   command runs only by its own name: `nl` goes to Nightlight, never archives it.
 
@@ -110,7 +119,7 @@ The templates, CSS, JavaScript and icon are embedded, so the binary is the only 
 | --- | --- |
 | `j` `k` | Move the selection |
 | `Enter` | Open the selected task |
-| `s` / `t` | Status / type menu for the selected task; pick with the number keys |
+| `s` / `t` / `p` | Status / type / project menu for the selected task; pick with the number keys |
 | `f` | Set or remove the flag |
 | `e` | Edit the open task, or the notes. In a task's edit mode, `Enter` adds a step, `Backspace` in an empty step removes it, `Esc` saves |
 | `c` | New task: opens the command palette |

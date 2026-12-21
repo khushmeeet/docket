@@ -203,6 +203,7 @@ type page struct {
 	URI   string // the current path and query, which forms send back as "back"
 	Nav   string // now, inbox, archive, search, or a project key
 	Made  string // the ID of a task that the user just made, for the note at the foot of the page
+	Moved string // the new ID of a task that the user just moved to a different project
 	Intro bool   // the first run: no projects at all, so Now shows the intro without the sidebar
 
 	Projects     []store.Project // the sidebar
@@ -249,6 +250,9 @@ func (s *Server) newPage(r *http.Request, title, nav string) (*page, error) {
 	}
 	if m := q.Get("made"); m != "" && hmac.Equal([]byte(q.Get("sig")), []byte(s.sign(m, "made"))) {
 		p.Made = m
+	}
+	if m := q.Get("moved"); m != "" && hmac.Equal([]byte(q.Get("sig")), []byte(s.sign(m, "moved"))) {
+		p.Moved = m
 	}
 	used := map[string]bool{}
 	var keys []string
@@ -359,7 +363,7 @@ func (s *Server) reopenDialog(w http.ResponseWriter, r *http.Request, dialog str
 }
 
 // sign gives the signature of a dialog's error message and field, or of a new task's
-// ID with the field "made". The key changes each
+// ID with the field "made", or of a moved task's new ID with the field "moved". The key changes each
 // time the server starts, so a message in an old URL no longer shows: the dialog still opens.
 func (s *Server) sign(msg, field string) string {
 	m := hmac.New(sha256.New, s.key)

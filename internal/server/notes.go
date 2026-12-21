@@ -56,14 +56,6 @@ func renderNotes(src []byte, root ast.Node, refs map[string]store.NoteRef, edita
 		return ast.WalkContinue, nil
 	}
 
-	ref := func(w io.Writer, _ []byte, n ast.Node, entering bool, _ renderer.Context) (ast.WalkStatus, error) {
-		r := n.(*notes.TaskRef)
-		if entering && !trailing[r] {
-			io.WriteString(w, chip(r.Ref, refs, false))
-		}
-		return ast.WalkContinue, nil
-	}
-
 	tag := func(w io.Writer, _ []byte, n ast.Node, entering bool, _ renderer.Context) (ast.WalkStatus, error) {
 		if entering {
 			fmt.Fprintf(w, `<span class="note-tag">%s</span>`, template.HTMLEscapeString(n.(*notes.TypeTag).Tag))
@@ -75,7 +67,7 @@ func renderNotes(src []byte, root ast.Node, refs map[string]store.NoteRef, edita
 		html.WithExtensions(extension.NewGFMHTMLRenderer()),
 		html.WithNodeRenderers(map[ast.NodeKind]html.NodeRenderer{
 			ast.KindParagraph: html.NodeRendererFunc(para),
-			notes.KindTaskRef: html.NodeRendererFunc(ref),
+			notes.KindTaskRef: refRenderer(refs, trailing),
 			notes.KindTypeTag: html.NodeRendererFunc(tag),
 		}),
 	)
@@ -86,7 +78,31 @@ func renderNotes(src []byte, root ast.Node, refs map[string]store.NoteRef, edita
 	return template.HTML(buf.String()), nil //nolint:gosec // goldmark escapes text and leaves out raw HTML
 }
 
-// chip shows a task ID in the notes. A task that exists is a link with its status icon;
+// refRenderer shows each task ID in the text as a chip. It leaves out the ones in skip.
+func refRenderer(refs map[string]store.NoteRef, skip map[*notes.TaskRef]bool) html.NodeRenderer {
+	return html.NodeRendererFunc(func(w io.Writer, _ []byte, n ast.Node, entering bool, _ renderer.Context) (ast.WalkStatus, error) {
+		if r := n.(*notes.TaskRef); entering && !skip[r] {
+			io.WriteString(w, chip(r.Ref, refs, false))
+		}
+		return ast.WalkContinue, nil
+	})
+}
+
+// renderDescription gives the HTML of a task description, with a chip for each task ID
+// such as [NL-11]. Raw HTML and dangerous links are left out, which is goldmark's default.
+func renderDescription(src []byte, root ast.Node, refs map[string]store.NoteRef) (template.HTML, error) {
+	r := html.New(
+		html.WithExtensions(extension.NewGFMHTMLRenderer()),
+		html.WithNodeRenderers(map[ast.NodeKind]html.NodeRenderer{notes.KindTaskRef: refRenderer(refs, nil)}),
+	)
+	var buf bytes.Buffer
+	if err := r.Render(&buf, src, root); err != nil {
+		return "", err
+	}
+	return template.HTML(buf.String()), nil //nolint:gosec // goldmark escapes text and leaves out raw HTML
+}
+
+// chip shows a task ID in the notes or a description. A task that exists is a link with its status icon;
 // at the end of a line, Enter on the selected line opens it. An ID with no task stays text.
 func chip(ref string, refs map[string]store.NoteRef, last bool) string {
 	info, ok := refs[ref]

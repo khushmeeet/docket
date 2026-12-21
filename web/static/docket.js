@@ -5,7 +5,7 @@
 // back. Without this file, Docket still works with links and forms. With it:
 // - links and forms go through fetch, and the new page replaces the old <body>, so
 //   the page does not flash and the selected row stays where it was;
-// - the keys in the spec work: j k Enter s t f e c r v h l / Esc ⌘K ⇧⌘P ⌘Enter, and the edit-mode keys;
+// - the keys in the spec work: j k Enter s t p f e c r v h l / Esc ⌘K ⇧⌘P ⌘Enter, and the edit-mode keys;
 // - on the board, a card can be dragged to another column;
 // - on the Notes page, ⌘Enter makes a task from the selected line, or in edit mode
 //   from the line with the cursor;
@@ -20,8 +20,9 @@
   const $$ = (sel, el = document) => [...el.querySelectorAll(sel)];
 
   // Query parameters that only carry a reopened dialog. They leave the address bar.
-  // "made" carries the ID of a new task, for the note that names it.
-  const DIALOG_PARAMS = ['dialog', 'err', 'field', 'sig', 'name', 'key', 'color', 'title', 'type', 'project', 'made'];
+  // "made" carries the ID of a new task, and "moved" the new ID of a moved one, for the
+  // note that names it.
+  const DIALOG_PARAMS = ['dialog', 'err', 'field', 'sig', 'name', 'key', 'color', 'title', 'type', 'project', 'made', 'moved'];
 
   // ---------- Page swap ----------
 
@@ -159,7 +160,7 @@
     return text;
   }
 
-  // The server shows a note when the user made a task, for example "Made HR-12". It came
+  // The server shows a note when the user made or moved a task, for example "Made HR-12". It came
   // with the page, so it is put in again for screen readers to read, and then it goes.
   function serverToast() {
     const el = $('[data-toast]');
@@ -184,7 +185,9 @@
 
     if (!selectedRow() && prev) {
       const list = rows();
-      const same = prev.id && list.find((r) => rowId(r) === prev.id);
+      // A task that moved to a different project has a new ID; it stays selected.
+      const moved = $('[data-moved]')?.dataset.moved;
+      const same = prev.id && (list.find((r) => rowId(r) === prev.id) || (moved && list.find((r) => rowId(r) === moved)));
       if (same) select(same, false);
       else if (samePage && prev.index >= 0 && list.length) select(list[Math.min(prev.index, list.length - 1)], false);
     }
@@ -327,7 +330,7 @@
     return row.matches('a[href]') ? row : $('[data-open]', row);
   }
 
-  // The task that s, t and f act on: the selected row, or else the open task.
+  // The task that s, t, p and f act on: the selected row, or else the open task.
   function currentTask() {
     const row = selectedRow();
     if (row && row.dataset.task && row.dataset.status) return { el: row, ...row.dataset };
@@ -336,20 +339,26 @@
     return null;
   }
 
-  // ---------- Status and type menus ----------
+  // ---------- Status, type and project menus ----------
 
   let menu = null;
+
+  const MENU_LABELS = { status: 'Status of', type: 'Type of', project: 'Project of' };
+
+  // menuValue gives the status or type of a task's row or panel, or the key of its
+  // project, which is the start of its ID.
+  const menuValue = (data, kind) => (kind === 'project' ? data.task.split('-')[0] : data[kind]);
 
   function openMenu(kind, task) {
     closeMenu();
     const tpl = $(`#menu-${kind}`);
     if (!tpl) return;
     const el = document.createElement('div');
-    el.className = 'menu menu-float';
+    el.className = kind === 'project' ? 'menu menu-float menu-projects' : 'menu menu-float';
     el.setAttribute('role', 'menu');
-    el.setAttribute('aria-label', kind === 'status' ? `Status of ${task.task}` : `Type of ${task.task}`);
+    el.setAttribute('aria-label', `${MENU_LABELS[kind]} ${task.task}`);
     el.append(tpl.content.cloneNode(true));
-    const current = task[kind];
+    const current = menuValue(task, kind);
     const opts = $$('.opt', el);
     opts.forEach((o) => {
       const on = o.dataset.value === current;
@@ -371,14 +380,17 @@
     const pick = (value) => {
       closeMenu();
       if (!value) return;
-      post(`/t/${task.task}/${kind}`, () => (liveTask(task.task)?.dataset[kind] === value ? null : { [kind]: value }));
+      post(`/t/${task.task}/${kind}`, () => {
+        const live = liveTask(task.task);
+        return live && menuValue(live.dataset, kind) === value ? null : { [kind]: value };
+      });
     };
     el.addEventListener('click', (e) => {
       const o = e.target.closest('.opt');
       if (o) pick(o.dataset.value);
     });
     menu = { el, opts, pick };
-    (opts.find((o) => o.dataset.value === current) || opts[0]).focus();
+    (opts.find((o) => o.dataset.value === current) || opts[0])?.focus();
   }
 
   function closeMenu() {
@@ -406,7 +418,7 @@
     e.preventDefault();
   }
 
-  // The Status and Type buttons in the task panel are <details> menus with plain forms.
+  // The Status, Type and Project buttons in the task panel are <details> menus with plain forms.
   function detailsKey(e, details) {
     const opts = $$('.opt', details);
     if (e.key === 'Escape') {
@@ -855,12 +867,12 @@
   const TYPE_TAGS = { bug: 'bugfix', bugfix: 'bugfix', enhancement: 'enhancement', feature: 'feature' };
   const TYPE_LABELS = { feature: ['Feature', 'label-info'], enhancement: ['Enhancement', 'label-success'], bugfix: ['Bug fix', 'label-important'] };
 
-  // parseQuick reads a quick-add line, for example "hr fix log tailing #bug !now", as the
+  // parseQuick reads a quick-add line, for example "hr fix log tailing #bug", as the
   // server does: the first word is the project key when isKey says so, and a type tag
-  // and !now can be anywhere. The palette uses it to show what Enter will make.
+  // can be anywhere. The palette uses it to show what Enter will make.
   function parseQuick(line, isKey) {
     let words = line.split(/\s+/).filter(Boolean);
-    const t = { key: '', title: '', type: '', flag: false };
+    const t = { key: '', title: '', type: '' };
     if (words.length && isKey(words[0].toUpperCase())) {
       t.key = words[0].toUpperCase();
       words = words.slice(1);
@@ -869,7 +881,6 @@
     words.forEach((w) => {
       const lower = w.toLowerCase();
       if (lower.startsWith('#') && Object.hasOwn(TYPE_TAGS, lower.slice(1))) t.type = TYPE_TAGS[lower.slice(1)];
-      else if (lower === '!now') t.flag = true;
       else title.push(w);
     });
     t.title = title.join(' ');
@@ -977,7 +988,6 @@
     grow.append('New task in ', name, `: ${q.title}`);
     const [label, cls] = TYPE_LABELS[q.type || 'feature'];
     o.append(paletteIcon('plus'), grow, el('span', `label ${cls}`, label));
-    if (q.flag) o.append(paletteIcon('flag'));
     return o;
   }
 
@@ -1147,8 +1157,8 @@
     const goTo = [keyProject, ...places, waiting, ...pal.tasks, search].filter(Boolean);
 
     // Enter goes to the task when the line is its ID, for example nl-14; with no such
-    // task, it searches. It runs the new task when the line asks for one with a key, a
-    // tag or !now; otherwise the first view, project or command whose name matches, or
+    // task, it searches. It runs the new task when the line asks for one with a key or a
+    // tag; otherwise the first view, project or command whose name matches, or
     // else the new task.
     const ids = [...create, ...goTo].map((o) => o.dataset.id);
     if (!pal.picked || !ids.includes(pal.active)) {
@@ -1157,7 +1167,7 @@
       // "nl" goes to Nightlight, and only "archive" picks Archive project.
       const named = words.length ? [keyProject, ...places, ...commands].find(Boolean) : null;
       const first = byID || (ref && search) ||
-        ((q.key || q.type || q.flag) && newTask ? newTask : named || newTask || create[0] || goTo[0]);
+        ((q.key || q.type) && newTask ? newTask : named || newTask || create[0] || goTo[0]);
       pal.active = first?.dataset.id ?? null;
     }
     drawPalette([['Create', create], ['Go to', goTo]]);
@@ -1367,8 +1377,9 @@
       }
       case 's':
       case 't':
+      case 'p':
         if (!task) return;
-        openMenu(e.key === 's' ? 'status' : 'type', task);
+        openMenu({ s: 'status', t: 'type', p: 'project' }[e.key], task);
         break;
       case 'f': {
         if (!task) return;

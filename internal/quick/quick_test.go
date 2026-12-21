@@ -9,7 +9,7 @@ func TestParse(t *testing.T) {
 		line string
 		want Task
 	}{
-		{"hr fix log tailing #bug !now", Task{Key: "HR", Title: "fix log tailing", Type: "bugfix", Flag: true}},
+		{"hr fix log tailing #bug", Task{Key: "HR", Title: "fix log tailing", Type: "bugfix"}},
 		{"HR fix log tailing", Task{Key: "HR", Title: "fix log tailing"}},
 		{"  nl   #Enhancement  faster   start  ", Task{Key: "NL", Title: "faster start", Type: "enhancement"}},
 		// Not a key: the word stays in the title.
@@ -19,8 +19,8 @@ func TestParse(t *testing.T) {
 		{"fix NL", Task{Title: "fix NL"}},
 		// The last type tag counts; words that only start like a tag stay.
 		{"hr a #bug b #feature", Task{Key: "HR", Title: "a b", Type: "feature"}},
-		{"hr #bugs and !nowhere #bugfix", Task{Key: "HR", Title: "#bugs and !nowhere", Type: "bugfix"}},
-		{"hr !NOW", Task{Key: "HR", Flag: true}},
+		{"hr #bugs and more #bugfix", Task{Key: "HR", Title: "#bugs and more", Type: "bugfix"}},
+		{"hr #BUG", Task{Key: "HR", Type: "bugfix"}},
 		{"hr", Task{Key: "HR"}},
 		{"", Task{}},
 	}

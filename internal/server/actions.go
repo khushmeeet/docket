@@ -2,6 +2,7 @@ package server
 
 import (
 	"errors"
+	"fmt"
 	"net/http"
 	"net/url"
 	"strconv"
@@ -145,7 +146,7 @@ func (s *Server) createTask(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	line := r.FormValue("quick") // parses the form, so r.Form is filled
 	isQuick := r.Form.Has("quick")
-	key, title, typ, flag := r.FormValue("project"), r.FormValue("title"), store.Type(r.FormValue("type")), false
+	key, title, typ := r.FormValue("project"), r.FormValue("title"), store.Type(r.FormValue("type"))
 	if isQuick {
 		var t quick.Task
 		var err error
@@ -153,7 +154,7 @@ func (s *Server) createTask(w http.ResponseWriter, r *http.Request) {
 			s.serverError(w, r, err)
 			return
 		}
-		title, typ, flag = t.Title, store.Type(t.Type), t.Flag
+		title, typ = t.Title, store.Type(t.Type)
 	}
 	// refuse answers a refused task: the dialog opens again with the reason, or for the
 	// palette, which docket.js sends, the reason is the answer.
@@ -177,7 +178,7 @@ func (s *Server) createTask(w http.ResponseWriter, r *http.Request) {
 		refuse(&store.ValidationError{Field: "project", Msg: project.Name + " is archived. Restore it to add tasks."})
 		return
 	}
-	task, err := s.store.CreateTask(ctx, project.ID, title, typ, flag)
+	task, err := s.store.CreateTask(ctx, project.ID, title, typ)
 	var v *store.ValidationError
 	if errors.As(err, &v) {
 		refuse(err)
@@ -187,12 +188,34 @@ func (s *Server) createTask(w http.ResponseWriter, r *http.Request) {
 		s.serverError(w, r, err)
 		return
 	}
-	u, _ := url.Parse(back(r))
+	redirect(w, r, s.withNote(back(r), "made", task.Ref()))
+}
+
+// movedTo gives the address to go back to after a task moved from the ID old to the ID
+// now. The page of the open task, on the list or the board, becomes the same page in
+// the new project; any other page stays.
+func movedTo(to, old, now string) string {
+	oldKey, oldSeq, _ := store.ParseRef(old)
+	key, seq, _ := store.ParseRef(now)
+	u, _ := url.Parse(to)
+	for _, screen := range []string{"", "/board"} {
+		if u.Path == fmt.Sprintf("/p/%s%s/%d", oldKey, screen, oldSeq) {
+			u.Path = fmt.Sprintf("/p/%s%s/%d", key, screen, seq)
+			return u.RequestURI()
+		}
+	}
+	return to
+}
+
+// withNote gives the address to, with a note about a task for the foot of the page:
+// "made" and the ID of a new task, or "moved" and the new ID of a moved one.
+func (s *Server) withNote(to, kind, ref string) string {
+	u, _ := url.Parse(to)
 	q := u.Query()
-	q.Set("made", task.Ref())
-	q.Set("sig", s.sign(task.Ref(), "made"))
+	q.Set(kind, ref)
+	q.Set("sig", s.sign(ref, kind))
 	u.RawQuery = q.Encode()
-	redirect(w, r, u.RequestURI())
+	return u.RequestURI()
 }
 
 func (s *Server) taskAction(w http.ResponseWriter, r *http.Request) {
@@ -212,6 +235,19 @@ func (s *Server) taskAction(w http.ResponseWriter, r *http.Request) {
 		err = s.store.SetStatus(ctx, task.ID, store.Status(r.FormValue("status")))
 	case "type":
 		err = s.store.SetType(ctx, task.ID, store.Type(r.FormValue("type")))
+	case "project":
+		var project store.Project
+		project, err = s.store.ProjectByKey(ctx, r.FormValue("project"))
+		if errors.Is(err, store.ErrNotFound) {
+			http.Error(w, "Pick a project.", http.StatusBadRequest)
+			return
+		}
+		if err == nil && project.ID != task.ProjectID {
+			var ref string
+			if ref, err = s.store.MoveTask(ctx, task.ID, project.ID); err == nil {
+				to = s.withNote(movedTo(to, task.Ref(), ref), "moved", ref)
+			}
+		}
 	case "flag":
 		err = s.store.SetFlag(ctx, task.ID, r.FormValue("flagged") == "true")
 	case "archive":
