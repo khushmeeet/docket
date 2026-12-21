@@ -103,7 +103,8 @@ func TestFirstRun(t *testing.T) {
 	if code != 200 {
 		t.Fatalf("Now: %d", code)
 	}
-	wantContains(t, body, "Welcome to Docket", "Start with a project", `data-open-palette="project"`)
+	wantContains(t, body, "Welcome to Docket", "Start with a project", `data-open-palette="project"`,
+		`href="/?dialog=new-project" class="btn btn-primary intro-action"`)
 	if strings.Contains(body, `class="sidebar"`) {
 		t.Error("the intro shows the sidebar")
 	}
