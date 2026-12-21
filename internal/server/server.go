@@ -131,7 +131,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /t/{ref}/{action}", s.taskAction)
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) { s.notFound(w, r) })
 
-	return s.logRequests(s.checkHost(securityHeaders(http.NewCrossOriginProtection().Handler(mux))))
+	return s.logRequests(s.checkHost(securityHeaders(compress(http.NewCrossOriginProtection().Handler(mux)))))
 }
 
 // checkHost refuses a request for a host name that is not this server's. This stops

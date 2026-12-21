@@ -458,4 +458,8 @@ These questions were open before version 1. They now have answers.
 
 ## Open work
 
-- [ ] Measure the speed with 10,000 tasks. See “Speed”.
+- [x] Measure the speed with 10,000 tasks. See “Speed”. Measured on 2026-12-21 on a Mac (M3 Pro) with a local database; not on Fly.io or Neon.
+  - Pages: the server sent each page in 70 ms or less.
+  - Keyboard, with 12% of the tasks open: each action showed its result in 62 ms or less.
+  - Keyboard, with 65% of the tasks open and half of all tasks in one project: too slow in that project. The usual times were about 100 ms on the list, 150 ms on the list with done tasks, and 165 ms on the board.
+  - Search: results showed about 150 ms after a key. This includes the wait of 120 ms for the next key.

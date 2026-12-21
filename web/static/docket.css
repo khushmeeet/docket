@@ -262,6 +262,13 @@ h2.leader::after {
   padding: 0 8px;
   color: var(--bv-color-text);
   text-decoration: none;
+  /* The browser skips the rows that are off the screen, so a list of thousands stays
+     fast. This needs rows of one height, or the page jumps when it is swapped: so not
+     on search results, where some rows have a snippet, and not on the board's cards. */
+  content-visibility: auto;
+}
+[data-search-results] .task-row {
+  content-visibility: visible;
 }
 @media (hover: hover) {
   .task-row:hover {
