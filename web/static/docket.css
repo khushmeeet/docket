@@ -221,14 +221,16 @@ h2.leader::after {
 
 /* Group labels are bevel's section h2, with its dotted leader to the count. */
 .tasks h2 {
-  margin: 16px 8px 2px;
+  margin: 28px 8px 6px;
 }
 .tasks h2:first-child {
   margin-block-start: 0;
 }
-.toolbar + .tasks h2:first-child,
-.tasks + .tasks h2:first-child {
+.toolbar + .tasks h2:first-child {
   margin-block-start: 16px;
+}
+.tasks + .tasks h2:first-child {
+  margin-block-start: 28px;
 }
 
 .task-row {
@@ -239,7 +241,6 @@ h2.leader::after {
   padding: 0 8px;
   color: var(--bv-color-text);
   text-decoration: none;
-  border-block-end: 1px solid var(--bv-color-border-soft);
 }
 @media (hover: hover) {
   .task-row:hover {
@@ -762,7 +763,7 @@ dialog::backdrop {
 .palette {
   width: 100%;
   max-width: 560px;
-  padding: 10px;
+  padding: 12px;
   background-color: var(--bv-color-surface);
   border: 1px solid var(--bv-color-field-border);
   border-radius: var(--bv-radius-lg);
@@ -781,12 +782,12 @@ dialog::backdrop {
 }
 .palette-hint {
   max-inline-size: none;
-  margin: 6px 2px 2px;
+  margin: 8px 10px 4px;
   font-size: 0.75rem;
   color: var(--bv-color-muted);
 }
 .palette h2 {
-  margin: 10px 0 2px;
+  margin: 12px 0 4px;
   padding: 0 10px;
 }
 .opt {
@@ -815,6 +816,11 @@ dialog::backdrop {
 }
 .opt .grow {
   flex: 1;
+}
+/* The icons are 11 to 14px wide. A 14px box, with the glyph in its middle, lines up the labels. */
+.opt > svg:first-child {
+  flex: none;
+  inline-size: 14px;
 }
 .opt .task-id {
   min-width: 40px;
@@ -895,9 +901,56 @@ dialog.palette {
   display: flex;
   flex-direction: column;
 }
-/* On a wide screen the task panel stays in view while the list scrolls. */
+/* On a wide screen the task panel stays in view while the list scrolls. The user can
+   change its width with the handle on its left edge; the list keeps at least 400px. */
+.panel-resize {
+  display: none;
+}
+body.is-resizing {
+  cursor: col-resize;
+  user-select: none;
+}
 @media (min-width: 960px) {
+  .panel-resize {
+    position: sticky;
+    inset-block-start: 0;
+    z-index: 1;
+    display: block;
+    flex: none;
+    align-self: flex-start;
+    width: 0;
+    height: 100vh;
+    outline: none;
+  }
+  /* The handle is 8px wide, on the panel's border; a 2px line shows on hover and while it moves. */
+  .panel-resize::before,
+  .panel-resize::after {
+    position: absolute;
+    inset-block: 0;
+    content: "";
+  }
+  .panel-resize::before {
+    inset-inline-start: -4px;
+    width: 8px;
+    cursor: col-resize;
+  }
+  .panel-resize::after {
+    inset-inline-start: -1px;
+    width: 2px;
+    pointer-events: none;
+    transition: background-color 0.15s;
+  }
+  .panel-resize:hover::after,
+  .panel-resize.is-dragging::after,
+  .panel-resize:focus-visible::after {
+    background-color: var(--bv-color-primary);
+  }
+  /* The board next to the panel keeps 400px too, as the list does, so the two stay side by side. */
+  .split > .board-pane {
+    flex-basis: 400px;
+  }
   .task-panel {
+    flex: 0 0 clamp(300px, var(--panel-width, 380px), calc(100% - 400px));
     position: sticky;
     inset-block-start: 0;
     align-self: flex-start;

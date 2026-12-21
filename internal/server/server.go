@@ -117,6 +117,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /p/{key}", s.projectPage)
 	mux.HandleFunc("GET /p/{key}/{seq}", s.projectPage)
 	mux.HandleFunc("GET /p/{key}/board", s.boardPage)
+	mux.HandleFunc("GET /p/{key}/board/{seq}", s.boardPage)
 	mux.HandleFunc("GET /p/{key}/notes", s.notesPage)
 	mux.HandleFunc("GET /export.json", s.export)
 	mux.HandleFunc("GET /static/", s.serveStatic)
@@ -203,10 +204,11 @@ type page struct {
 	Nav   string // now, inbox, archive, search, or a project key
 	Made  string // the ID of a task that the user just made, for the note at the foot of the page
 
-	Projects    []store.Project // the sidebar
-	AllProjects []store.Project // also the archived ones, for Go to in the command palette
-	InboxCount  int
-	NowCount    int
+	Projects     []store.Project // the sidebar
+	AllProjects  []store.Project // also the archived ones, for Go to in the command palette
+	InboxCount   int
+	NowCount     int
+	ArchiveCount int
 
 	// Dialogs
 	Dialog       string // the dialog that is open when the page loads
@@ -229,14 +231,14 @@ func (s *Server) newPage(r *http.Request, title, nav string) (*page, error) {
 	if err != nil {
 		return nil, err
 	}
-	inbox, now, err := s.store.ViewCounts(ctx)
+	inbox, now, archive, err := s.store.ViewCounts(ctx)
 	if err != nil {
 		return nil, err
 	}
 	q := r.URL.Query()
 	p := &page{
 		Title: title, URI: r.URL.RequestURI(), Nav: nav,
-		InboxCount: inbox, NowCount: now,
+		InboxCount: inbox, NowCount: now, ArchiveCount: archive,
 		Dialog: q.Get("dialog"), Form: q,
 		Colors: store.Colors, AllProjects: all,
 	}

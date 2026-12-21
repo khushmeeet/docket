@@ -232,9 +232,9 @@ func TestNowInboxAndCounts(t *testing.T) {
 	if err != nil || len(d) != 2 || len(f) != 1 || f[0].ID != flagged.ID {
 		t.Fatalf("now: %d doing, %d flagged, %v", len(d), len(f), err)
 	}
-	inbox, now, err := s.ViewCounts(ctx)
-	if err != nil || inbox != 1 || now != 3 {
-		t.Fatalf("counts: inbox %d, now %d, %v", inbox, now, err)
+	inbox, now, archive, err := s.ViewCounts(ctx)
+	if err != nil || inbox != 1 || now != 3 || archive != 0 {
+		t.Fatalf("counts: inbox %d, now %d, archive %d, %v", inbox, now, archive, err)
 	}
 	in, _ := s.Inbox(ctx)
 	if len(in) != 1 || in[0].Title != "inbox" {
@@ -265,6 +265,10 @@ func TestArchiveAndRestore(t *testing.T) {
 	if at, _ := s.ArchivedTasks(ctx); len(at) != 0 {
 		t.Fatalf("archived tasks of an archived project show alone: %+v", at)
 	}
+	// The Archive number is the rows of the Archive screen: here only the project.
+	if _, _, archive, _ := s.ViewCounts(ctx); archive != 1 {
+		t.Fatalf("archive count with the project archived: %d, want 1", archive)
+	}
 	if _, err := s.CreateTask(ctx, p.ID, "new", "", false); err == nil {
 		t.Fatal("made a task in an archived project")
 	}
@@ -278,6 +282,9 @@ func TestArchiveAndRestore(t *testing.T) {
 	at, _ := s.ArchivedTasks(ctx)
 	if len(at) != 1 || at[0].ID != alone.ID {
 		t.Fatalf("a task archived alone did not stay archived: %+v", at)
+	}
+	if _, _, archive, _ := s.ViewCounts(ctx); archive != 1 {
+		t.Fatalf("archive count with one task archived alone: %d, want 1", archive)
 	}
 
 	_ = s.SetStatus(ctx, alone.ID, StatusDoing)

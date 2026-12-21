@@ -311,6 +311,25 @@ func TestBoard(t *testing.T) {
 	_, body = get(t, ts, "/p/NL/board")
 	wantContains(t, body, `Inbox <small>0</small>`, `Doing <small>2</small>`)
 
+	// A card opens its task in the panel at the right of the board, and the board stays.
+	wantContains(t, body, `href="/p/NL/board/5" class="card"`)
+	code, body = get(t, ts, "/p/NL/board/5")
+	if code != 200 {
+		t.Fatalf("board with a task: %d", code)
+	}
+	wantContains(t, body, `data-col="inbox"`, `class="task-panel" aria-label="Task NL-5"`,
+		`class="card is-selected"`, `<a href="/p/NL/board" class="btn btn-small" aria-label="Close task" data-close>`,
+		`href="/p/NL/board/5?edit=1"`, `name="back" value="/p/NL/board"><button type="submit" class="btn btn-small">Archive`,
+		`href="/p/NL/board" class="btn btn-small active" aria-current="page" data-view`)
+	_, body = get(t, ts, "/p/NL/board/5?edit=1")
+	wantContains(t, body, `data-col="inbox"`, `action="/t/NL-5/edit"`, `name="back" value="/p/NL/board/5"`, `<a href="/p/NL/board/5" class="btn btn-small">Cancel</a>`)
+	if code, _ := get(t, ts, "/p/NL/board/99"); code != 404 {
+		t.Errorf("/p/NL/board/99: %d, want 404", code)
+	}
+	// On the list, the panel still goes back to the list.
+	_, body = get(t, ts, "/p/NL/5")
+	wantContains(t, body, `<a href="/p/NL" class="btn btn-small" aria-label="Close task" data-close>`, `href="/p/NL/5?edit=1"`)
+
 	// The list has the view switch too, with List current.
 	_, body = get(t, ts, "/p/NL")
 	wantContains(t, body, `href="/p/NL" class="btn btn-small active" aria-current="page" data-view`, `href="/p/NL/board" class="btn btn-small" data-view`)

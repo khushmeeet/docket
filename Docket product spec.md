@@ -97,7 +97,7 @@ The sidebar has a warm grey background and goes from the top to the bottom of th
 
 - The Docket icon and name. A click on the name opens the Now screen.
 - The New task button and the Search button, each with its keyboard shortcut.
-- Views: Inbox, Now, and Archive. Each view shows its number of open tasks. Archive shows no number.
+- Views: Inbox, Now, and Archive. Inbox and Now show their number of open tasks. Archive shows the number of items on the Archive screen: archived projects, and tasks archived alone.
 - Projects: each project shows its color dot, its name, and its number of open tasks. The + button next to Projects opens the New project dialog.
 
 The selected view or project has a raised background.

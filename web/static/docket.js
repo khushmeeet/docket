@@ -5,11 +5,11 @@
 // back. Without this file, Docket still works with links and forms. With it:
 // - links and forms go through fetch, and the new page replaces the old <body>, so
 //   the page does not flash and the selected row stays where it was;
-// - the keys in the spec work: j k Enter s t f e c r v h l / Esc ⌘K ⌘Enter, and the edit-mode keys;
+// - the keys in the spec work: j k Enter s t f e c r v h l / Esc ⌘K ⇧⌘P ⌘Enter, and the edit-mode keys;
 // - on the board, a card can be dragged to another column;
 // - on the Notes page, ⌘Enter makes a task from the selected line, or in edit mode
 //   from the line with the cursor;
-// - the command palette (⌘K, c) runs commands, goes to tasks, projects and views, and
+// - the command palette (⌘K, ⇧⌘P, c) runs commands, goes to tasks, projects and views, and
 //   adds a task from one line;
 // - the Search screen shows results while the user types.
 
@@ -185,6 +185,7 @@
       field.setSelectionRange(field.value.length, field.value.length);
     }
     initNotes();
+    labelPanelResize();
     serverToast();
 
     // On the Search screen, the cursor is in the search box after each swap: on arrival,
@@ -202,6 +203,93 @@
       checkKey(input);
     });
   }
+
+  // ---------- Width of the task panel ----------
+
+  // The handle at the left edge of the task panel changes its width: a drag, or the
+  // arrow keys when it has the focus (Shift for bigger steps). A double-click goes back
+  // to the usual width. The width is kept for the next visits.
+  const PANEL_WIDTH = 'docket.panelWidth';
+  const PANEL_MIN = 300;
+  const LIST_MIN = 400;
+
+  function panelMax() {
+    const split = $('.split');
+    return split ? Math.max(PANEL_MIN, split.clientWidth - LIST_MIN) : Infinity;
+  }
+
+  function setPanelWidth(px, save = true) {
+    const root = document.documentElement.style;
+    if (px === null) {
+      root.removeProperty('--panel-width');
+      if (save) localStorage.removeItem(PANEL_WIDTH);
+    } else {
+      px = Math.round(Math.max(PANEL_MIN, Math.min(px, panelMax())));
+      root.setProperty('--panel-width', `${px}px`);
+      if (save) localStorage.setItem(PANEL_WIDTH, String(px));
+    }
+    labelPanelResize();
+  }
+
+  // labelPanelResize tells screen readers the width, as the separator role asks.
+  function labelPanelResize() {
+    const handle = $('[data-panel-resize]');
+    const p = panel();
+    if (!handle || !p) return;
+    handle.setAttribute('aria-valuemin', String(PANEL_MIN));
+    handle.setAttribute('aria-valuemax', String(Math.round(panelMax())));
+    handle.setAttribute('aria-valuenow', String(Math.round(p.getBoundingClientRect().width)));
+  }
+
+  try {
+    const saved = Number(localStorage.getItem(PANEL_WIDTH));
+    if (saved > 0) document.documentElement.style.setProperty('--panel-width', `${saved}px`);
+  } catch {
+    // No storage: the panel has the usual width.
+  }
+
+  document.addEventListener('pointerdown', (e) => {
+    const handle = e.target.closest?.('[data-panel-resize]');
+    if (!handle || e.button !== 0 || !panel()) return;
+    e.preventDefault();
+    const right = panel().getBoundingClientRect().right;
+    handle.setPointerCapture(e.pointerId);
+    handle.classList.add('is-dragging');
+    document.body.classList.add('is-resizing');
+    let width = null;
+    const drag = (ev) => {
+      width = right - ev.clientX;
+      setPanelWidth(width, false);
+    };
+    const end = () => {
+      handle.removeEventListener('pointermove', drag);
+      handle.removeEventListener('pointerup', end);
+      handle.removeEventListener('pointercancel', end);
+      handle.classList.remove('is-dragging');
+      document.body.classList.remove('is-resizing');
+      if (width !== null) setPanelWidth(width);
+    };
+    handle.addEventListener('pointermove', drag);
+    handle.addEventListener('pointerup', end);
+    handle.addEventListener('pointercancel', end);
+  });
+
+  document.addEventListener('dblclick', (e) => {
+    if (e.target.closest?.('[data-panel-resize]')) setPanelWidth(null);
+  });
+
+  // In the capture phase, so the page's keys (h, l, the arrows) do not act as well.
+  document.addEventListener('keydown', (e) => {
+    if (!e.target.matches?.('[data-panel-resize]') || !panel()) return;
+    const step = e.shiftKey ? 80 : 20;
+    const width = panel().getBoundingClientRect().width;
+    if (e.key === 'ArrowLeft') setPanelWidth(width + step);
+    else if (e.key === 'ArrowRight') setPanelWidth(width - step);
+    else if (e.key === 'Home') setPanelWidth(PANEL_MIN);
+    else if (e.key === 'End') setPanelWidth(panelMax());
+    else return;
+    e.preventDefault();
+  }, true);
 
   // ---------- Rows and selection ----------
 
@@ -918,8 +1006,13 @@
     const target = projectFor(q.key || d.dataset.defaultKey);
     const newTask = q.title && target ? taskOption(q, target) : null;
     const commands = all.filter((o) => o.dataset.group === 'create' && (!words.length || matches(o)));
-    const keyProject = q.key ? projectFor(q.key) : null;
-    const places = all.filter((o) => o.dataset.group === 'goto' && o !== keyProject &&
+    // The project of the key is a place to go only while the line is the key alone. With a
+    // title after it, the line is a new task in that project, and a "Project:" option
+    // would look like the way to pick the project for it: Enter there would only go to
+    // the project, and the task would not be made.
+    const lineProject = q.key ? projectFor(q.key) : null;
+    const keyProject = q.title ? null : lineProject;
+    const places = all.filter((o) => o.dataset.group === 'goto' && o !== lineProject &&
       (words.length ? matches(o) : !o.hasAttribute('data-archived')));
     const create = [newTask, ...commands].filter(Boolean);
     // A line that is a task ID goes to the task also before the server answers, so a
@@ -1037,10 +1130,18 @@
     else if (o.dataset.href) visit(o.dataset.href);
   }
 
+  // isPaletteKey is true for the keys that open and close the command palette: ⌘K and
+  // ⇧⌘P (Ctrl K and Ctrl Shift P on other systems). With Shift and ⌘ held, some browsers
+  // give "p" and some "P".
+  const isPaletteKey = (e) => {
+    const k = e.key.toLowerCase();
+    return (e.metaKey || e.ctrlKey) && !e.altKey && ((!e.shiftKey && k === 'k') || (e.shiftKey && k === 'p'));
+  };
+
   function paletteKey(e) {
     const opts = $$('.opt', pal.list);
     const i = opts.findIndex((o) => o.dataset.id === pal.active);
-    if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+    if (isPaletteKey(e)) {
       closePalette();
     } else if (e.key === 'ArrowDown' || (e.ctrlKey && e.key === 'n')) {
       if (opts.length) setActive(opts[(i + 1) % opts.length]);
@@ -1080,11 +1181,11 @@
       return;
     }
     const dialog = $('dialog[open]');
-    // ⌘K opens the command palette, also from a text box, but not over a dialog or in
+    // ⌘K and ⇧⌘P open the command palette, also from a text box, but not over a dialog or in
     // an edit mode, whose typed text a command would lose. The edit mode can be open
     // with the focus outside it, for example after a click on the page.
     const editing = Boolean($('[data-edit]'));
-    if ((e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'k') {
+    if (isPaletteKey(e)) {
       if (dialog || editing) return;
       e.preventDefault();
       openPalette();

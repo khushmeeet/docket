@@ -151,6 +151,33 @@ func (s *Server) projectPageFor(w http.ResponseWriter, r *http.Request) (store.P
 	return project, p, true
 }
 
+// panelTask gives the task for the task panel of a project screen, from the task number
+// in the path, and puts its ID and title in the page title. It gives nil when the path
+// has no task number. It answers the request itself, and gives ok false, when the
+// project has no such task.
+func (s *Server) panelTask(w http.ResponseWriter, r *http.Request, project store.Project, p *page) (*store.Task, bool) {
+	seq := r.PathValue("seq")
+	if seq == "" {
+		return nil, true
+	}
+	n, err := strconv.Atoi(seq)
+	if err != nil {
+		s.notFound(w, r)
+		return nil, false
+	}
+	t, err := s.store.GetTask(r.Context(), store.Task{ProjectKey: project.Key, Seq: n}.Ref())
+	if errors.Is(err, store.ErrNotFound) {
+		s.notFound(w, r)
+		return nil, false
+	}
+	if err != nil {
+		s.serverError(w, r, err)
+		return nil, false
+	}
+	p.Title = t.Ref() + " " + t.Title
+	return &t, true
+}
+
 // projectPage is the project list. With a task number in the path, the task panel is open.
 func (s *Server) projectPage(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
@@ -159,26 +186,12 @@ func (s *Server) projectPage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	d := projectData{Head: projectHeader{Project: project, View: "list"}, ShowDone: r.URL.Query().Get("done") == "1"}
-
-	if seq := r.PathValue("seq"); seq != "" {
-		n, err := strconv.Atoi(seq)
-		if err != nil {
-			s.notFound(w, r)
-			return
-		}
-		t, err := s.store.GetTask(ctx, store.Task{ProjectKey: project.Key, Seq: n}.Ref())
-		if errors.Is(err, store.ErrNotFound) {
-			s.notFound(w, r)
-			return
-		}
-		if err != nil {
-			s.serverError(w, r, err)
-			return
-		}
-		d.Panel = &t
+	if d.Panel, ok = s.panelTask(w, r, project, p); !ok {
+		return
+	}
+	if d.Panel != nil {
 		d.Edit = r.URL.Query().Get("edit") == "1"
-		d.Selected = t.Ref()
-		p.Title = t.Ref() + " " + t.Title
+		d.Selected = d.Panel.Ref()
 	}
 
 	tasks, err := s.store.ProjectTasks(ctx, project.ID, d.ShowDone)
@@ -212,13 +225,17 @@ type boardColumn struct {
 }
 
 type boardData struct {
-	Head    projectHeader
-	Columns []boardColumn
-	AllDone bool
+	Head     projectHeader
+	Columns  []boardColumn
+	AllDone  bool
+	Panel    *store.Task
+	Edit     bool
+	Selected string // the task ID of the open task, whose card is selected
 }
 
 // boardPage shows the tasks of one project in four columns, one for each status.
 // The Done column shows the most recently done tasks, and the number of earlier ones.
+// With a task number in the path, the task panel is open at the right of the board.
 func (s *Server) boardPage(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	project, p, ok := s.projectPageFor(w, r)
@@ -227,6 +244,13 @@ func (s *Server) boardPage(w http.ResponseWriter, r *http.Request) {
 	}
 	p.Title = project.Name + " board"
 	d := boardData{Head: projectHeader{Project: project, View: "board"}, AllDone: r.URL.Query().Get("done") == "1"}
+	if d.Panel, ok = s.panelTask(w, r, project, p); !ok {
+		return
+	}
+	if d.Panel != nil {
+		d.Edit = r.URL.Query().Get("edit") == "1"
+		d.Selected = d.Panel.Ref()
+	}
 
 	open, err := s.store.ProjectTasks(ctx, project.ID, false)
 	if err != nil {

@@ -38,7 +38,7 @@ adds the Notes page at `/p/KEY/notes`: one Markdown page for each project, where
 
 ## Command palette
 
-`⌘K` (or `Ctrl K`), `c`, or the New task button opens it. One text box:
+`⇧⌘P` or `⌘K` (`Ctrl Shift P` or `Ctrl K` elsewhere), `c`, or the New task button opens it. One text box:
 
 - **Quick add.** `hr fix log tailing #bug !now` makes a task in the project with key HR
   (capitals do not matter), type Bug fix, flagged, in Inbox. `#feature`, `#enhancement`,
@@ -104,7 +104,7 @@ The templates, CSS, JavaScript and icon are embedded, so the binary is the only 
 | `f` | Set or remove the flag |
 | `e` | Edit the open task, or the notes. In a task's edit mode, `Enter` adds a step, `Backspace` in an empty step removes it, `Esc` saves |
 | `c` | New task: opens the command palette |
-| `⌘K` | Command palette |
+| `⇧⌘P` or `⌘K` | Command palette |
 | `/` | Search |
 | `h` / `l` | Move the selected card one column to the left / right (Board) |
 | `⌘Enter` | Make a task from the selected line, or in edit mode the line with the cursor (Notes) |
