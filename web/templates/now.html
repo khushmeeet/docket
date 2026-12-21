@@ -1,4 +1,19 @@
 {{define "main"}}{{$d := .Data}}
+{{if .Intro}}
+<main class="main intro-main">
+<section class="intro" aria-labelledby="intro-title">
+<img src="/static/icon.svg" width="72" height="72" alt="" class="intro-icon">
+<h1 id="intro-title">Welcome to Docket</h1>
+<p class="intro-lead">Docket keeps the work of all your projects in one place. Start with a project: it has a name, a short key for task IDs, and a color.</p>
+<ol class="intro-steps">
+<li><strong>Make a project</strong><span>For example Nightlight, with the key NL.</span></li>
+<li><strong>Add tasks</strong><span>Press <kbd class="kbd">c</kbd> from any screen. New tasks wait in Inbox.</span></li>
+<li><strong>Follow the work</strong><span>Now shows what is in Doing or flagged, from all projects.</span></li>
+</ol>
+<a href="{{withDialog .URI "new-project"}}" class="btn btn-primary intro-action" data-open-palette="project">{{plusIcon}}New project</a>
+</section>
+</main>
+{{else}}
 <main class="main">
 <div class="page-title">
 <h1>Now <small>In progress or flagged, across all projects</small></h1>
@@ -35,4 +50,5 @@
 <span><kbd class="kbd">⌘K</kbd> commands</span>
 </div>
 </main>
+{{end}}
 {{end}}

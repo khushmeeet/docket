@@ -1262,3 +1262,62 @@ body.is-resizing {
     animation: none !important;
   }
 }
+
+/* First run: no projects yet, not even archived ones. The Now page shows this intro instead. */
+.intro-main {
+  justify-content: center;
+}
+.intro {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  max-width: 440px;
+  margin: 0 auto;
+  padding: 24px 8px 48px;
+  text-align: center;
+}
+.intro-icon {
+  margin-block-end: 18px;
+}
+.intro h1 {
+  margin: 0 0 8px;
+  text-wrap: balance;
+}
+.intro-lead {
+  margin: 0 0 24px;
+  color: var(--bv-color-text-soft);
+  text-wrap: pretty;
+}
+.intro-steps {
+  display: grid;
+  gap: 12px;
+  width: 100%;
+  margin: 0 0 28px;
+  padding: 0;
+  list-style: none;
+  counter-reset: intro-step;
+  text-align: start;
+}
+.intro-steps li {
+  display: grid;
+  grid-template-columns: 24px 1fr;
+  column-gap: 12px;
+  counter-increment: intro-step;
+}
+.intro-steps li::before {
+  content: counter(intro-step);
+  grid-row: span 2;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border: 1px solid var(--bv-color-border);
+  border-radius: 50%;
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--bv-color-muted);
+}
+.intro-steps span {
+  font-size: 0.875rem;
+  color: var(--bv-color-text-soft);
+}
