@@ -23,6 +23,12 @@ adds the Notes page at `/p/KEY/notes`: one Markdown page for each project, where
   since, in another tab for example, Docket refuses it rather than overwrite them.
 - A new project opens on its Notes page.
 
+## Move a task to a different project
+
+`p`, or the Project button in the task panel, moves a task. It gets the next number of
+its new project, so `NL-14` becomes `HR-3`, and keeps everything else. The old ID stops
+working: links and notes that name it no longer find the task. The number is not used again.
+
 ## Search
 
 - `/` or the Search button opens `/search`. Results show while you type: each word
@@ -110,7 +116,7 @@ The templates, CSS, JavaScript and icon are embedded, so the binary is the only 
 | --- | --- |
 | `j` `k` | Move the selection |
 | `Enter` | Open the selected task |
-| `s` / `t` | Status / type menu for the selected task; pick with the number keys |
+| `s` / `t` / `p` | Status / type / project menu for the selected task; pick with the number keys |
 | `f` | Set or remove the flag |
 | `e` | Edit the open task, or the notes. In a task's edit mode, `Enter` adds a step, `Backspace` in an empty step removes it, `Esc` saves |
 | `c` | New task: opens the command palette |

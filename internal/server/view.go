@@ -149,5 +149,5 @@ var funcs = template.FuncMap{
 }
 
 // dialogParams carry a dialog and its rejected input back to the page, after a failed form.
-// "made" carries the ID of a new task, for the note that names it.
-var dialogParams = []string{"dialog", "err", "field", "sig", "name", "key", "color", "title", "type", "project", "made"}
+// "made" carries the ID of a new task, and "moved" the new ID of a moved one, for the note that names it.
+var dialogParams = []string{"dialog", "err", "field", "sig", "name", "key", "color", "title", "type", "project", "made", "moved"}

@@ -668,3 +668,52 @@ func TestSearchPage(t *testing.T) {
 		t.Errorf("goto in a missing project: %d %q", code, body)
 	}
 }
+
+func TestMoveTaskToProject(t *testing.T) {
+	ts := testServer(t)
+	for _, p := range [][2]string{{"Nightlight", "NL"}, {"hearth", "HR"}, {"bevel", "BV"}} {
+		post(t, ts, "/projects", url.Values{"name": {p[0]}, "key": {p[1]}, "color": {"#E9B83A"}})
+	}
+	post(t, ts, "/tasks", url.Values{"title": {"log tailing"}, "project": {"HR"}, "back": {"/"}})
+	_, body := get(t, ts, "/p/NL/notes")
+	post(t, ts, "/p/NL/notes", url.Values{"body": {"- restart service"}, "version": {notesVersion(t, body)}, "make_line": {"1"}})
+
+	_, body = get(t, ts, "/p/NL/1")
+	wantContains(t, body, `action="/t/NL-1/project"`, `aria-label="Project: Nightlight"`, `name="project" value="HR" class="opt" role="menuitemradio" aria-checked="false"`,
+		`name="project" value="NL" class="opt is-active"`)
+
+	// From the open task, the page goes to the task in its new project, with a note.
+	code, loc := post(t, ts, "/t/NL-1/project", url.Values{"project": {"HR"}, "back": {"/p/NL/1?done=1"}})
+	if code != http.StatusSeeOther || !strings.HasPrefix(loc, "/p/HR/2?done=1&moved=HR-2&sig=") {
+		t.Fatalf("got %d to %q", code, loc)
+	}
+	_, body = get(t, ts, loc)
+	wantContains(t, body, `data-moved="HR-2"`, `The task is now <a href="/p/HR/2">HR-2</a>.`, "restart service")
+	// The note shows only when this server signed it.
+	if _, body = get(t, ts, "/p/HR/2?moved=HR-2&sig=no"); strings.Contains(body, "data-moved=") {
+		t.Error("an unsigned note shows")
+	}
+	if code, _ := get(t, ts, "/p/NL/1"); code != http.StatusNotFound {
+		t.Errorf("the old address gives %d, want 404", code)
+	}
+	// The board stays the board, and a page without the open task stays as it is.
+	if _, loc = post(t, ts, "/t/HR-2/project", url.Values{"project": {"NL"}, "back": {"/p/HR/board/2"}}); !strings.HasPrefix(loc, "/p/NL/board/2?moved=NL-2&sig=") {
+		t.Errorf("a move on the board goes to %q", loc)
+	}
+	if _, loc = post(t, ts, "/t/NL-2/project", url.Values{"project": {"HR"}, "back": {"/p/NL"}}); !strings.HasPrefix(loc, "/p/NL?moved=HR-3&sig=") {
+		t.Errorf("a move on the list goes to %q", loc)
+	}
+
+	// The same project is no move; an archived or unknown project is refused.
+	code, loc = post(t, ts, "/t/HR-3/project", url.Values{"project": {"HR"}, "back": {"/"}})
+	wantRedirect(t, code, loc, "/")
+	post(t, ts, "/p/BV/archive", nil)
+	for _, key := range []string{"BV", "XX", ""} {
+		if code, _ := post(t, ts, "/t/HR-3/project", url.Values{"project": {key}, "back": {"/"}}); code != http.StatusBadRequest {
+			t.Errorf("a move to %q gives %d, want 400", key, code)
+		}
+	}
+	if code, _ := post(t, ts, "/t/HR-3/edit", url.Values{"title": {"x"}, "body": {strings.Repeat("a", 50_001)}}); code != http.StatusUnprocessableEntity {
+		t.Errorf("a description over the limit gives %d, want 422", code)
+	}
+}

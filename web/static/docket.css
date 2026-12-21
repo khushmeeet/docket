@@ -1040,7 +1040,7 @@ body.is-resizing {
   color: var(--bv-color-text-soft);
 }
 
-/* Status and type menus: the panel's details menus, and the menu that s and t open. */
+/* Status, type and project menus: the panel's details menus, and the menu that s, t and p open. */
 .menu-wrap {
   position: relative;
 }
@@ -1069,6 +1069,31 @@ body.is-resizing {
 }
 .menu .opt {
   min-height: 30px;
+}
+/* There can be many projects, with long names. */
+.menu-projects {
+  max-width: 280px;
+  max-height: min(340px, 60vh);
+  overflow-y: auto;
+}
+/* In the panel, the menu lines up with the end of the row of buttons, so it stays in the panel. */
+.panel-actions {
+  position: relative;
+}
+.menu-wrap:has(> .menu-projects) {
+  position: static;
+}
+.panel-actions .menu-projects {
+  inset-inline: auto 0;
+}
+.menu-projects .grow,
+.menu-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.menu-name {
+  max-width: 130px;
 }
 .menu .opt:focus-visible {
   outline: 2px solid var(--bv-color-focus);

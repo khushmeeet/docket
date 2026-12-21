@@ -54,6 +54,7 @@
 
 {{/* The task panel, at the right of the project list or the board. dict: T the task, Edit for edit mode,
      URI this page, Base the screen without the task (/p/KEY or /p/KEY/board), Done when that screen shows all done tasks.
+     Projects are the projects that the task can move to.
      Close, Cancel and Archive go back to Base, and every link keeps ?done=1. */}}
 {{define "task-panel"}}{{$t := .T}}
 <div class="panel-resize" role="separator" aria-orientation="vertical" aria-label="Task panel width" title="Drag to change the width. Double-click for the usual width." tabindex="0" data-panel-resize></div>
@@ -82,6 +83,7 @@
 <div class="panel-actions">
 {{template "status-menu" dict "T" $t "URI" $.URI}}
 {{template "type-menu" dict "T" $t "URI" $.URI}}
+{{template "project-menu" dict "T" $t "URI" $.URI "Projects" $.Projects}}
 </div>
 {{if $t.Body}}<div class="panel-desc md">{{markdown $t.Body}}</div>{{else}}<p class="panel-desc muted">No description. Press <kbd class="kbd">e</kbd> to add one.</p>{{end}}
 {{if $t.Checklist}}
@@ -90,7 +92,7 @@
 </div>
 {{end}}
 <div class="panel-foot">
-<span><kbd class="kbd">s</kbd> status <kbd class="kbd">t</kbd> type <kbd class="kbd">f</kbd> flag <kbd class="kbd">e</kbd> edit</span>
+<span><kbd class="kbd">s</kbd> status <kbd class="kbd">t</kbd> type <kbd class="kbd">p</kbd> project <kbd class="kbd">f</kbd> flag <kbd class="kbd">e</kbd> edit</span>
 <a href="{{.Base}}/{{$t.Seq}}?edit=1{{if .Done}}&amp;done=1{{end}}" class="btn btn-small" data-edit-link>Edit</a>
 {{if $t.Archived}}
 <form method="post" action="/t/{{$t.Ref}}/restore" class="inline-form"><input type="hidden" name="back" value="{{$.URI}}"><button type="submit" class="btn btn-small">Restore</button></form>
@@ -203,13 +205,14 @@
 </dialog>
 {{end}}
 
-{{/* docket.js copies these into the menu that s and t open on a selected row. */}}
+{{/* docket.js copies these into the menu that s, t and p open on a selected row. */}}
 {{define "menus"}}
 <template id="menu-status">{{range $i, $s := statuses}}<button type="button" class="opt" role="menuitemradio" data-value="{{$s}}">{{statusGlyph $s}}<span class="grow">{{$s.Label}}</span><kbd class="kbd">{{inc $i}}</kbd></button>{{end}}</template>
 <template id="menu-type">{{range $i, $t := types}}<button type="button" class="opt" role="menuitemradio" data-value="{{$t}}"><span class="grow">{{$t.Label}}</span><span class="type-swatch type-{{$t}}" aria-hidden="true"></span><kbd class="kbd">{{inc $i}}</kbd></button>{{end}}</template>
+<template id="menu-project">{{range $i, $p := .Projects}}<button type="button" class="opt" role="menuitemradio" data-value="{{$p.Key}}"><span class="dot" style="background: {{$p.Color}}" aria-hidden="true"></span><span class="grow">{{$p.Name}}</span>{{if lt $i 9}}<kbd class="kbd">{{inc $i}}</kbd>{{end}}</button>{{end}}</template>
 {{end}}
 
-{{/* The Status and Type buttons of the task panel. They are plain forms in a details element. */}}
+{{/* The Status, Type and Project buttons of the task panel. They are plain forms in a details element. */}}
 {{define "status-menu"}}{{$t := .T}}
 <details class="menu-wrap">
 <summary class="btn" aria-label="Status: {{$t.Status.Label}}">{{statusGlyph $t.Status}}{{$t.Status.Label}}{{chevron}}</summary>
@@ -226,6 +229,17 @@
 <form method="post" action="/t/{{$t.Ref}}/type" class="menu" role="menu">
 <input type="hidden" name="back" value="{{.URI}}">
 {{range $i, $ty := types}}<button type="submit" name="type" value="{{$ty}}" class="opt{{if eq $ty $t.Type}} is-active{{end}}" role="menuitemradio" aria-checked="{{eq $ty $t.Type}}"><span class="grow">{{$ty.Label}}</span><span class="type-swatch type-{{$ty}}" aria-hidden="true"></span><kbd class="kbd">{{inc $i}}</kbd></button>{{end}}
+</form>
+</details>
+{{end}}
+
+{{/* Moves the task to a different project, where it gets a new ID. */}}
+{{define "project-menu"}}{{$t := .T}}
+<details class="menu-wrap">
+<summary class="btn" aria-label="Project: {{$t.ProjectName}}"><span class="dot" style="background: {{$t.ProjectColor}}" aria-hidden="true"></span><span class="menu-name">{{$t.ProjectName}}</span>{{chevron}}</summary>
+<form method="post" action="/t/{{$t.Ref}}/project" class="menu menu-projects" role="menu">
+<input type="hidden" name="back" value="{{.URI}}">
+{{range $i, $p := .Projects}}<button type="submit" name="project" value="{{$p.Key}}" class="opt{{if eq $p.ID $t.ProjectID}} is-active{{end}}" role="menuitemradio" aria-checked="{{eq $p.ID $t.ProjectID}}"><span class="dot" style="background: {{$p.Color}}" aria-hidden="true"></span><span class="grow">{{$p.Name}}</span>{{if lt $i 9}}<kbd class="kbd">{{inc $i}}</kbd>{{end}}</button>{{end}}
 </form>
 </details>
 {{end}}
