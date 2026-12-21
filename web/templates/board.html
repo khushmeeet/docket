@@ -1,5 +1,6 @@
 {{define "main"}}{{$d := .Data}}{{$p := $d.Head.Project}}
-<main class="main">
+<main class="split">
+<div class="main board-pane">
 {{template "project-head" dict "Head" $d.Head "URI" .URI}}
 <div class="board-scroll">
 <div class="board">
@@ -7,9 +8,9 @@
 <section class="col" data-col="{{.Status}}" aria-label="{{.Status.Label}}">
 <div class="col-head"><span class="dot" style="width: 8px; height: 8px; background: {{statusColor .Status}}" aria-hidden="true"></span><h2 class="leader">{{.Status.Label}} <small>{{.Count}}</small></h2></div>
 <div class="col-cards">
-{{range .Tasks}}{{template "card" .}}{{end}}
+{{range .Tasks}}{{template "card" dict "T" . "Sel" $d.Selected "Done" $d.AllDone}}{{end}}
 </div>
-{{if and (eq .Status "inbox") (not $p.Archived)}}<a href="{{withDialog $.URI "new-task"}}" class="add" data-open-dialog="new-task">+ Add task</a>{{end}}
+{{if and (eq .Status "inbox") (not $p.Archived)}}<a href="{{withDialog $.URI "new-task"}}" class="add" data-open-palette="task">+ Add task</a>{{end}}
 {{if .Earlier}}<a href="/p/{{$p.Key}}/board?done=1" class="add quiet">+ {{.Earlier}} earlier</a>{{end}}
 {{if .Fewer}}<a href="/p/{{$p.Key}}/board" class="add quiet">Show recent only</a>{{end}}
 </section>
@@ -26,5 +27,7 @@
 <span><kbd class="kbd">f</kbd> flag</span>
 <span><kbd class="kbd">v</kbd> next view</span>
 </div>
+</div>
+{{with $d.Panel}}{{template "task-panel" dict "T" . "Edit" $d.Edit "URI" $.URI "Base" (printf "/p/%s/board" .ProjectKey) "Done" $d.AllDone}}{{end}}
 </main>
 {{end}}

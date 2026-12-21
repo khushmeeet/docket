@@ -6,7 +6,7 @@
 {{if not .Projects}}
 <div class="empty">
 <p>Docket keeps the work of all your projects in one place. Start with a project: it has a name, a short key for task IDs, and a color.</p>
-<a href="{{withDialog .URI "new-project"}}" class="btn btn-primary" data-open-dialog="new-project">{{plusIcon}}New project</a>
+<a href="{{withDialog .URI "new-project"}}" class="btn btn-primary" data-open-palette="project">{{plusIcon}}New project</a>
 </div>
 {{else}}
 <div class="toolbar">

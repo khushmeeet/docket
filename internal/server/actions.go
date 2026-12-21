@@ -15,10 +15,27 @@ import (
 // JavaScript. docket.js sends the same forms with fetch and swaps in the page
 // that the redirect gives.
 
+// createProject makes a project from the New project dialog, or from the command
+// palette, which docket.js sends with palette=1 and no color: the project then gets the
+// next free color, and a refused project has the reason as the answer.
 func (s *Server) createProject(w http.ResponseWriter, r *http.Request) {
-	p, err := s.store.CreateProject(r.Context(), r.FormValue("name"), r.FormValue("key"), r.FormValue("color"))
+	ctx := r.Context()
+	color := r.FormValue("color")
+	fromPalette := r.FormValue("palette") == "1"
+	if fromPalette && color == "" {
+		var err error
+		if color, err = s.store.NextColor(ctx); err != nil {
+			s.serverError(w, r, err)
+			return
+		}
+	}
+	p, err := s.store.CreateProject(ctx, r.FormValue("name"), r.FormValue("key"), color)
 	var v *store.ValidationError
 	if errors.As(err, &v) {
+		if fromPalette {
+			http.Error(w, err.Error(), http.StatusUnprocessableEntity)
+			return
+		}
 		s.reopenDialog(w, r, "new-project", err, "name", "key", "color")
 		return
 	}

@@ -103,7 +103,7 @@ func TestFirstRun(t *testing.T) {
 	if code != 200 {
 		t.Fatalf("Now: %d", code)
 	}
-	wantContains(t, body, "Start with a project", `data-open-dialog="new-project"`)
+	wantContains(t, body, "Start with a project", `data-open-palette="project"`)
 	_, body = get(t, ts, "/?dialog=new-task")
 	wantContains(t, body, "Make a project first")
 }
@@ -121,6 +121,17 @@ func TestProjectsAndTasks(t *testing.T) {
 	}
 	_, body := get(t, ts, loc)
 	wantContains(t, body, "NL is in use by Nightlight.", `value="Night"`, `<dialog id="new-project" class="dialog" aria-labelledby="np-head" open>`)
+
+	// From the command palette, a project has no color: it gets the next free one, Coral
+	// after Nightlight's Amber. A refused project answers 422 with the reason, for the palette.
+	code, loc = post(t, ts, "/projects", url.Values{"name": {"Home lab"}, "key": {"HL"}, "palette": {"1"}, "back": {"/"}})
+	wantRedirect(t, code, loc, "/p/HL/notes")
+	_, body = get(t, ts, "/p/HL")
+	wantContains(t, body, `<span class="dot" style="background: #F0896A" aria-hidden="true"></span>Home lab`)
+	if code, _ := post(t, ts, "/projects", url.Values{"name": {"Home"}, "key": {"HL"}, "palette": {"1"}, "back": {"/"}}); code != http.StatusUnprocessableEntity {
+		t.Errorf("palette project with a key in use: %d, want 422", code)
+	}
+	post(t, ts, "/p/HL/archive", url.Values{"back": {"/"}})
 
 	code, loc = post(t, ts, "/tasks", url.Values{"project": {"NL"}, "title": {"Shareable link"}, "type": {"bugfix"}, "back": {"/p/NL"}})
 	if code != http.StatusSeeOther || !strings.HasPrefix(loc, "/p/NL?") || !strings.Contains(loc, "made=NL-1") {
@@ -173,6 +184,7 @@ func TestProjectsAndTasks(t *testing.T) {
 	_, body = get(t, ts, "/archive")
 	wantContains(t, body, "NL-1", "Restore")
 	post(t, ts, "/t/NL-1/restore", url.Values{"back": {"/archive"}})
+	post(t, ts, "/p/HL/restore", url.Values{"back": {"/archive"}})
 	_, body = get(t, ts, "/archive")
 	wantContains(t, body, "Nothing is archived.")
 }
@@ -303,13 +315,38 @@ func TestBoard(t *testing.T) {
 	}
 
 	_, body = get(t, ts, "/p/NL/board?done=1")
-	wantContains(t, body, `data-task="NL-1"`, "Show recent only")
+	wantContains(t, body, `data-task="NL-1"`, "Show recent only", `href="/p/NL/board/1?done=1" class="card`)
+	// An earlier done task opened from the full Done column stays on the board, and the
+	// panel's links keep the full column.
+	_, body = get(t, ts, "/p/NL/board/1?done=1")
+	wantContains(t, body, `data-task="NL-1"`, "Show recent only",
+		`href="/p/NL/board?done=1" class="btn btn-small" aria-label="Close task"`,
+		`href="/p/NL/board/1?edit=1&amp;done=1"`, `name="back" value="/p/NL/board?done=1"`)
 
 	// A card moves to a different column with the status form, and the board shows again.
 	code, loc := post(t, ts, "/t/NL-7/status", url.Values{"status": {"doing"}, "back": {"/p/NL/board"}})
 	wantRedirect(t, code, loc, "/p/NL/board")
 	_, body = get(t, ts, "/p/NL/board")
 	wantContains(t, body, `Inbox <small>0</small>`, `Doing <small>2</small>`)
+
+	// A card opens its task in the panel at the right of the board, and the board stays.
+	wantContains(t, body, `href="/p/NL/board/5" class="card"`)
+	code, body = get(t, ts, "/p/NL/board/5")
+	if code != 200 {
+		t.Fatalf("board with a task: %d", code)
+	}
+	wantContains(t, body, `data-col="inbox"`, `class="task-panel" aria-label="Task NL-5"`,
+		`class="card is-selected"`, `<a href="/p/NL/board" class="btn btn-small" aria-label="Close task" data-close>`,
+		`href="/p/NL/board/5?edit=1"`, `name="back" value="/p/NL/board"><button type="submit" class="btn btn-small">Archive`,
+		`href="/p/NL/board" class="btn btn-small active" aria-current="page" data-view`)
+	_, body = get(t, ts, "/p/NL/board/5?edit=1")
+	wantContains(t, body, `data-col="inbox"`, `action="/t/NL-5/edit"`, `name="back" value="/p/NL/board/5"`, `<a href="/p/NL/board/5" class="btn btn-small">Cancel</a>`)
+	if code, _ := get(t, ts, "/p/NL/board/99"); code != 404 {
+		t.Errorf("/p/NL/board/99: %d, want 404", code)
+	}
+	// On the list, the panel still goes back to the list.
+	_, body = get(t, ts, "/p/NL/5")
+	wantContains(t, body, `<a href="/p/NL" class="btn btn-small" aria-label="Close task" data-close>`, `href="/p/NL/5?edit=1"`)
 
 	// The list has the view switch too, with List current.
 	_, body = get(t, ts, "/p/NL")

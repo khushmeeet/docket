@@ -38,7 +38,17 @@ adds the Notes page at `/p/KEY/notes`: one Markdown page for each project, where
 
 ## Command palette
 
-`⌘K` (or `Ctrl K`), `c`, or the New task button opens it. One text box:
+`⇧⌘P` or `⌘K` (`Ctrl Shift P` or `Ctrl K` elsewhere) opens it with all commands. It is also
+the only way to make tasks and projects:
+
+- **New task** (the button, `c`, or + Add task on the board) opens it for a new task, with
+  a hint; it has only the new task.
+- **New project** (the + next to Projects, or the New project command) opens it for a new
+  project. Type the name; the key comes from the name, or put it in brackets:
+  `Nightlight (NL)`. The project gets the next free color; Edit project changes it.
+- `Backspace` in the empty box goes back to all commands.
+
+With all commands, one text box does this:
 
 - **Quick add.** `hr fix log tailing #bug !now` makes a task in the project with key HR
   (capitals do not matter), type Bug fix, flagged, in Inbox. `#feature`, `#enhancement`,
@@ -53,7 +63,7 @@ adds the Notes page at `/p/KEY/notes`: one Markdown page for each project, where
   the first view, project or command whose name matches, or else makes the task. A
   command runs only by its own name: `nl` goes to Nightlight, never archives it.
 
-The New task dialog from step 1 is still there for use without JavaScript.
+The New task and New project dialogs are still there for use without JavaScript.
 
 ## Run
 
@@ -89,7 +99,7 @@ The templates, CSS, JavaScript and icon are embedded, so the binary is the only 
 
 ## Data
 
-- Export: `GET /export.json` (the link is at the foot of the Archive screen) gives all
+- Export: `GET /export.json` (the Export all data link is at the bottom of the sidebar) gives all
   projects, tasks, checklists and notes as one JSON file.
 - Backups: run `pg_dump` daily to a second disk or server, as the spec asks. Docket
   does not do this itself.
@@ -104,7 +114,7 @@ The templates, CSS, JavaScript and icon are embedded, so the binary is the only 
 | `f` | Set or remove the flag |
 | `e` | Edit the open task, or the notes. In a task's edit mode, `Enter` adds a step, `Backspace` in an empty step removes it, `Esc` saves |
 | `c` | New task: opens the command palette |
-| `⌘K` | Command palette |
+| `⇧⌘P` or `⌘K` | Command palette |
 | `/` | Search |
 | `h` / `l` | Move the selected card one column to the left / right (Board) |
 | `⌘Enter` | Make a task from the selected line, or in edit mode the line with the cursor (Notes) |

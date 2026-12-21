@@ -63,14 +63,17 @@ func (s *Store) Inbox(ctx context.Context) ([]Task, error) {
 	return s.tasks(ctx, visible+` AND t.status = 'inbox' ORDER BY p.id, t.seq DESC`)
 }
 
-// ViewCounts gives the numbers that the sidebar shows next to Inbox and Now.
-func (s *Store) ViewCounts(ctx context.Context) (inbox, now int, err error) {
+// ViewCounts gives the numbers that the sidebar shows next to Inbox, Now and Archive.
+// The Archive number is the rows of the Archive screen: the archived projects, and the
+// tasks that the user archived alone in projects that are not archived.
+func (s *Store) ViewCounts(ctx context.Context) (inbox, now, archive int, err error) {
 	err = s.pool.QueryRow(ctx, `
-		SELECT count(*) FILTER (WHERE t.status = 'inbox'),
-		       count(*) FILTER (WHERE t.status = 'doing' OR (t.flagged AND t.status <> 'done'))
-		FROM tasks t JOIN projects p ON p.id = t.project_id
-		WHERE `+visible).Scan(&inbox, &now)
-	return inbox, now, err
+		SELECT count(*) FILTER (WHERE `+visible+` AND t.status = 'inbox'),
+		       count(*) FILTER (WHERE `+visible+` AND (t.status = 'doing' OR (t.flagged AND t.status <> 'done'))),
+		       count(*) FILTER (WHERE t.archived_at IS NOT NULL AND p.archived_at IS NULL)
+		         + (SELECT count(*) FROM projects WHERE archived_at IS NOT NULL)
+		FROM tasks t JOIN projects p ON p.id = t.project_id`).Scan(&inbox, &now, &archive)
+	return inbox, now, archive, err
 }
 
 // ProjectTasks gives the tasks of one project that the user did not archive alone.

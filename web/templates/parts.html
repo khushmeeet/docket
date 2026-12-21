@@ -2,25 +2,28 @@
 <nav class="sidebar" aria-label="Sidebar">
 <a href="/" class="sidebar-brand"><img src="/static/icon.svg" width="20" height="20" alt="">Docket</a>
 <div class="sidebar-actions">
-<a href="{{withDialog .URI "new-task"}}" class="btn btn-primary" data-open-palette>{{plusIcon}}New task<kbd class="kbd">C</kbd></a>
+<a href="{{withDialog .URI "new-task"}}" class="btn btn-primary" data-open-palette="task">{{plusIcon}}New task<kbd class="kbd">C</kbd></a>
 <a href="/search" class="btn{{if eq .Nav "search"}} active{{end}}"{{if eq .Nav "search"}} aria-current="page"{{end}}>{{searchIcon}}Search<kbd class="kbd">/</kbd></a>
 </div>
 <div class="side-group">
 <h2>Views</h2>
 <a href="/inbox" class="side-link"{{if eq .Nav "inbox"}} aria-current="page"{{end}}>Inbox{{if .InboxCount}}<span class="count">{{.InboxCount}}</span>{{end}}</a>
 <a href="/" class="side-link"{{if eq .Nav "now"}} aria-current="page"{{end}}>Now{{if .NowCount}}<span class="count">{{.NowCount}}</span>{{end}}</a>
-<a href="/archive" class="side-link"{{if eq .Nav "archive"}} aria-current="page"{{end}}>Archive</a>
+<a href="/archive" class="side-link"{{if eq .Nav "archive"}} aria-current="page"{{end}}>Archive{{if .ArchiveCount}}<span class="count">{{.ArchiveCount}}</span>{{end}}</a>
 </div>
 <div class="side-group">
-<div class="side-head"><h2>Projects</h2><a href="{{withDialog .URI "new-project"}}" class="btn btn-icon" aria-label="New project" title="New project" data-open-dialog="new-project">{{plusIcon}}</a></div>
+<div class="side-head"><h2>Projects</h2><a href="{{withDialog .URI "new-project"}}" class="btn btn-icon" aria-label="New project" title="New project" data-open-palette="project">{{plusIcon}}</a></div>
 {{range .Projects}}<a href="/p/{{.Key}}" class="side-link"{{if eq $.Nav .Key}} aria-current="page"{{end}}><span class="dot" style="background: {{.Color}}" aria-hidden="true"></span>{{.Name}}{{if .Open}}<span class="count">{{.Open}}</span>{{end}}</a>
 {{end}}
+</div>
+<div class="side-foot">
+<a href="/export.json" class="side-link" download>Export all data<span class="count">JSON</span></a>
 </div>
 </nav>
 {{end}}
 
 {{/* A task row. Takes dict "T" task, "Sel" selected task ID, "Project" true to show the project. */}}
-{{define "row"}}{{$t := .T}}<a href="/p/{{$t.ProjectKey}}/{{$t.Seq}}" class="task-row{{if eq .Sel $t.Ref}} is-selected{{end}}{{if eq $t.Status "done"}} is-done{{end}}" data-row data-task="{{$t.Ref}}" data-flagged="{{$t.Flagged}}" data-status="{{$t.Status}}" data-type="{{$t.Type}}">{{statusIcon $t.Status}}<span class="task-id">{{$t.Ref}}</span><span class="title">{{$t.Title}}</span>{{if $t.Flagged}}{{flagIcon}}{{end}}{{if $t.ChecksTotal}}<span class="meta">{{$t.ChecksDone}} of {{$t.ChecksTotal}}</span>{{end}}{{if .Project}}<span class="meta"><span class="dot" style="width: 6px; height: 6px; background: {{$t.ProjectColor}}" aria-hidden="true"></span>{{$t.ProjectName}}</span>{{end}}<span class="label {{$t.Type.LabelClass}}">{{$t.Type.Label}}</span></a>
+{{define "row"}}{{$t := .T}}<a href="/p/{{$t.ProjectKey}}/{{$t.Seq}}{{if .Done}}?done=1{{end}}" class="task-row{{if eq .Sel $t.Ref}} is-selected{{end}}{{if eq $t.Status "done"}} is-done{{end}}" data-row data-task="{{$t.Ref}}" data-flagged="{{$t.Flagged}}" data-status="{{$t.Status}}" data-type="{{$t.Type}}">{{statusIcon $t.Status}}<span class="task-id">{{$t.Ref}}</span><span class="title">{{$t.Title}}</span>{{if $t.Flagged}}{{flagIcon}}{{end}}{{if $t.ChecksTotal}}<span class="meta">{{$t.ChecksDone}} of {{$t.ChecksTotal}}</span>{{end}}{{if .Project}}<span class="meta"><span class="dot" style="width: 6px; height: 6px; background: {{$t.ProjectColor}}" aria-hidden="true"></span>{{$t.ProjectName}}</span>{{end}}<span class="label {{$t.Type.LabelClass}}">{{$t.Type.Label}}</span></a>
 {{end}}
 
 {{/* The head of the project screens. Takes dict "Head" projectHeader, "URI" the page's URI.
@@ -45,7 +48,58 @@
 {{end}}
 
 {{/* A board card. Takes the task. */}}
-{{define "card"}}<a href="/p/{{.ProjectKey}}/{{.Seq}}" class="card{{if eq .Status "done"}} is-done{{end}}" draggable="true" data-row data-task="{{.Ref}}" data-flagged="{{.Flagged}}" data-status="{{.Status}}" data-type="{{.Type}}"><span class="task-id">{{.Ref}}</span><span class="card-title">{{.Title}}</span><span class="card-meta"><span class="label {{.Type.LabelClass}}">{{.Type.Label}}</span>{{if .Flagged}}{{flagIcon}}{{end}}{{if .ChecksTotal}}<span class="checks">{{checkIcon}}<span aria-hidden="true">{{.ChecksDone}}/{{.ChecksTotal}}</span><span class="visually-hidden">{{.ChecksDone}} of {{.ChecksTotal}} steps done</span></span>{{end}}</span></a>
+{{/* A card on the board. dict: T the task, Sel the task ID of the open task, Done when the board shows all done tasks. It opens the task on the board. */}}
+{{define "card"}}{{$t := .T}}<a href="/p/{{$t.ProjectKey}}/board/{{$t.Seq}}{{if .Done}}?done=1{{end}}" class="card{{if eq $t.Status "done"}} is-done{{end}}{{if eq $t.Ref .Sel}} is-selected{{end}}" draggable="true" data-row data-task="{{$t.Ref}}" data-flagged="{{$t.Flagged}}" data-status="{{$t.Status}}" data-type="{{$t.Type}}"><span class="task-id">{{$t.Ref}}</span><span class="card-title">{{$t.Title}}</span><span class="card-meta"><span class="label {{$t.Type.LabelClass}}">{{$t.Type.Label}}</span>{{if $t.Flagged}}{{flagIcon}}{{end}}{{if $t.ChecksTotal}}<span class="checks">{{checkIcon}}<span aria-hidden="true">{{$t.ChecksDone}}/{{$t.ChecksTotal}}</span><span class="visually-hidden">{{$t.ChecksDone}} of {{$t.ChecksTotal}} steps done</span></span>{{end}}</span></a>
+{{end}}
+
+{{/* The task panel, at the right of the project list or the board. dict: T the task, Edit for edit mode,
+     URI this page, Base the screen without the task (/p/KEY or /p/KEY/board), Done when that screen shows all done tasks.
+     Close, Cancel and Archive go back to Base, and every link keeps ?done=1. */}}
+{{define "task-panel"}}{{$t := .T}}
+<div class="panel-resize" role="separator" aria-orientation="vertical" aria-label="Task panel width" title="Drag to change the width. Double-click for the usual width." tabindex="0" data-panel-resize></div>
+{{if .Edit}}
+<form method="post" action="/t/{{$t.Ref}}/edit" class="task-panel" aria-label="Edit task {{$t.Ref}}" data-panel data-edit data-task="{{$t.Ref}}">
+<input type="hidden" name="back" value="{{.Base}}/{{$t.Seq}}{{if .Done}}?done=1{{end}}">
+<div class="panel-top"><span class="task-id">{{$t.Ref}} · editing</span></div>
+<label for="ed-title" class="visually-hidden">Title</label>
+<input id="ed-title" name="title" type="text" class="input-block" required maxlength="200" value="{{$t.Title}}" data-autofocus>
+<label for="ed-body" class="visually-hidden">Description, in Markdown</label>
+<textarea id="ed-body" name="body" rows="8" class="input-block" placeholder="Description, in Markdown">{{$t.Body}}</textarea>
+<div class="checklist-edit" data-steps>
+{{range $t.Checklist}}<div class="step"><input type="hidden" name="step_id" value="{{.ID}}"><input type="text" name="step_text" class="input-block" aria-label="Checklist step" value="{{.Text}}" data-step></div>{{end}}
+<div class="step"><input type="hidden" name="step_id" value="0"><input type="text" name="step_text" class="input-block" aria-label="New checklist step" placeholder="Add a step" data-step></div>
+</div>
+<div class="panel-foot">
+<span><kbd class="kbd">↵</kbd> new step <kbd class="kbd">esc</kbd> save</span>
+<a href="{{.Base}}/{{$t.Seq}}{{if .Done}}?done=1{{end}}" class="btn btn-small">Cancel</a>
+<button type="submit" class="btn btn-small btn-primary">Save</button>
+</div>
+</form>
+{{else}}
+<aside class="task-panel" aria-label="Task {{$t.Ref}}" data-panel data-task="{{$t.Ref}}" data-status="{{$t.Status}}" data-type="{{$t.Type}}" data-flagged="{{$t.Flagged}}">
+<div class="panel-top"><span class="task-id">{{$t.Ref}}</span>{{if $t.Flagged}}{{flagIcon}}{{end}}{{if $t.Archived}}<span class="label">Archived</span>{{end}}<a href="{{.Base}}{{if .Done}}?done=1{{end}}" class="btn btn-small" aria-label="Close task" data-close>{{closeIcon}}</a></div>
+<h3 class="panel-title">{{$t.Title}}</h3>
+<div class="panel-actions">
+{{template "status-menu" dict "T" $t "URI" $.URI}}
+{{template "type-menu" dict "T" $t "URI" $.URI}}
+</div>
+{{if $t.Body}}<div class="panel-desc md">{{markdown $t.Body}}</div>{{else}}<p class="panel-desc muted">No description. Press <kbd class="kbd">e</kbd> to add one.</p>{{end}}
+{{if $t.Checklist}}
+<div class="checklist">
+{{range $t.Checklist}}<label class="checkbox"><input type="checkbox" data-check="{{.ID}}"{{if .Done}} checked{{end}}>{{.Text}}</label>{{end}}
+</div>
+{{end}}
+<div class="panel-foot">
+<span><kbd class="kbd">s</kbd> status <kbd class="kbd">t</kbd> type <kbd class="kbd">f</kbd> flag <kbd class="kbd">e</kbd> edit</span>
+<a href="{{.Base}}/{{$t.Seq}}?edit=1{{if .Done}}&amp;done=1{{end}}" class="btn btn-small" data-edit-link>Edit</a>
+{{if $t.Archived}}
+<form method="post" action="/t/{{$t.Ref}}/restore" class="inline-form"><input type="hidden" name="back" value="{{$.URI}}"><button type="submit" class="btn btn-small">Restore</button></form>
+{{else}}
+<form method="post" action="/t/{{$t.Ref}}/archive" class="inline-form"><input type="hidden" name="back" value="{{.Base}}{{if .Done}}?done=1{{end}}"><button type="submit" class="btn btn-small">Archive</button></form>
+{{end}}
+</div>
+</aside>
+{{end}}
 {{end}}
 
 {{define "new-task-dialog"}}{{$open := eq .Dialog "new-task"}}
@@ -80,7 +134,7 @@
 <div class="dialog-foot">
 <span class="spacer"></span>
 <button type="submit" class="btn" formmethod="dialog" formnovalidate>Cancel</button>
-<a href="{{withDialog .URI "new-project"}}" class="btn btn-primary" data-open-dialog="new-project">New project</a>
+<a href="{{withDialog .URI "new-project"}}" class="btn btn-primary" data-open-palette="project">New project</a>
 </div>
 {{end}}
 </form>
@@ -176,23 +230,29 @@
 </details>
 {{end}}
 
-{{/* The command palette. ⌘K, c and the New task button open it. The text box runs
+{{/* The command palette. ⌘K, ⇧⌘P, c and the New task button open it. The text box runs
      commands and adds tasks. docket.js builds the list from the options in the template:
      the Create option for a quick-add line, the commands, and Go to for views and
      projects. The tasks for Go to come from /goto. */}}
 {{define "palette"}}
 <dialog id="palette" class="palette" aria-label="Commands and new task" data-palette data-default-key="{{.NewTaskKey}}" data-keys="{{range $i, $p := .Projects}}{{if $i}} {{end}}{{$p.Key}}{{end}}">
 <div class="palette-input">
-<label for="palette-input" class="visually-hidden">Command or new task</label>
-<input id="palette-input" type="text" autocomplete="off" spellcheck="false" role="combobox" aria-expanded="true" aria-controls="palette-list" aria-autocomplete="list" placeholder="{{if .Projects}}A command, or a new task: {{(index .Projects 0).Key | lower}} fix the login #bug{{else}}A command{{end}}" data-palette-input>
+<span class="palette-mode label label-info" data-palette-mode hidden></span>
+<label for="palette-input" class="visually-hidden" data-palette-label>Command or new task</label>
+<input id="palette-input" type="text" autocomplete="off" spellcheck="false" role="combobox" aria-expanded="true" aria-controls="palette-list" aria-autocomplete="list" placeholder="{{if .Projects}}A command, or a new task: {{(index .Projects 0).Key | lower}} fix the login #bug{{else}}A command{{end}}" data-placeholder-task="{{if .Projects}}{{(index .Projects 0).Key | lower}} fix the login #bug{{else}}Make a project first{{end}}" data-placeholder-project="Project name, for example Nightlight" data-palette-input>
 <kbd class="kbd">esc</kbd>
 </div>
 <p class="palette-hint" data-palette-hint>{{if .Projects}}Start with a project key, or press <kbd class="kbd">tab</kbd> to pick one. <code>#bug</code> or <code>#enhancement</code> sets the type, <code>!now</code> flags it.{{else}}Make a project first. Each task is in one project.{{end}}</p>
+{{/* The hint for each mode of the palette: all (commands, places and a new task), task and project. */}}
+<template data-hint="all">{{if .Projects}}Start with a project key, or press <kbd class="kbd">tab</kbd> to pick one. <code>#bug</code> or <code>#enhancement</code> sets the type, <code>!now</code> flags it.{{else}}Make a project first. Each task is in one project.{{end}}</template>
+<template data-hint="task">{{if .Projects}}Type the title. Start with a project key, or press <kbd class="kbd">tab</kbd> to pick one; without one, the task goes into {{with .NewTaskKey}}{{.}}{{end}}. <code>#bug</code> or <code>#enhancement</code> sets the type, <code>!now</code> flags it.{{else}}Make a project first. Each task is in one project.{{end}}</template>
+<template data-hint="project">Type the name. Docket makes the key for task IDs from it; to choose the key, put it in brackets: <code>Nightlight (NL)</code>. The project gets the next free color, and Edit project changes it.</template>
 <div id="palette-list" class="palette-list" role="listbox" aria-label="Results" data-palette-list></div>
 <div class="palette-foot">
 <span><kbd class="kbd">↑</kbd> <kbd class="kbd">↓</kbd> choose</span>
 <span><kbd class="kbd">↵</kbd> run</span>
-{{if .Projects}}<span><kbd class="kbd">tab</kbd> pick project</span>{{end}}
+{{if .Projects}}<span data-palette-tab><kbd class="kbd">tab</kbd> pick project</span>{{end}}
+<span data-palette-back hidden><kbd class="kbd">⌫</kbd> all commands</span>
 </div>
 <template data-palette-items>
 <div class="opt" role="option" data-group="create" data-id="cmd:new-project" data-command="new-project" data-match="new project create">{{plusIcon}}<span class="grow">New project</span></div>

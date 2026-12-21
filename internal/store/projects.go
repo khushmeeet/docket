@@ -3,6 +3,7 @@ package store
 import (
 	"context"
 	"errors"
+	"slices"
 	"strings"
 	"unicode/utf8"
 
@@ -110,6 +111,22 @@ func (s *Store) CreateProject(ctx context.Context, name, key, color string) (Pro
 		return Project{}, invalid("key", "%s is in use by a different project.", key)
 	}
 	return p, err
+}
+
+// NextColor gives the color for a new project: the first of Colors that no project in
+// the sidebar has, or when all are in use, the next one in turn.
+func (s *Store) NextColor(ctx context.Context) (string, error) {
+	rows, _ := s.pool.Query(ctx, `SELECT upper(color) FROM projects WHERE archived_at IS NULL`)
+	used, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	if err != nil {
+		return "", err
+	}
+	for _, c := range Colors {
+		if !slices.Contains(used, strings.ToUpper(c.Hex)) {
+			return c.Hex, nil
+		}
+	}
+	return Colors[len(used)%len(Colors)].Hex, nil
 }
 
 // UpdateProject changes the name and the color. The key changes only while the

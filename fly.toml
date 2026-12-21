@@ -1,0 +1,21 @@
+# Docket on Fly.io. Docket has no sign-in, so this app has no public IP: it is reached
+# only over the Fly private network, at http://docket-tasks.flycast (over WireGuard) or with
+# `fly proxy 8080:80 docket-tasks.flycast`. Never allocate a public IP for it: use only
+# `fly ips allocate-v6 --private`. DATABASE_URL is a Fly secret.
+app = "docket-tasks"
+primary_region = "sjc"
+
+[env]
+  DOCKET_ADDR = "0.0.0.0:8080"
+  DOCKET_HOSTS = "docket-tasks.flycast"
+
+[http_service]
+  internal_port = 8080
+  force_https = false
+  auto_stop_machines = "stop"
+  auto_start_machines = true
+  min_machines_running = 0
+
+[[vm]]
+  size = "shared-cpu-1x"
+  memory = "256mb"

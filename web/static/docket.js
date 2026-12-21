@@ -5,11 +5,11 @@
 // back. Without this file, Docket still works with links and forms. With it:
 // - links and forms go through fetch, and the new page replaces the old <body>, so
 //   the page does not flash and the selected row stays where it was;
-// - the keys in the spec work: j k Enter s t f e c r v h l / Esc ⌘K ⌘Enter, and the edit-mode keys;
+// - the keys in the spec work: j k Enter s t f e c r v h l / Esc ⌘K ⇧⌘P ⌘Enter, and the edit-mode keys;
 // - on the board, a card can be dragged to another column;
 // - on the Notes page, ⌘Enter makes a task from the selected line, or in edit mode
 //   from the line with the cursor;
-// - the command palette (⌘K, c) runs commands, goes to tasks, projects and views, and
+// - the command palette (⌘K, ⇧⌘P, c) runs commands, goes to tasks, projects and views, and
 //   adds a task from one line;
 // - the Search screen shows results while the user types.
 
@@ -85,6 +85,7 @@
     // on its way is for the old page.
     closeMenu();
     const paletteText = pal ? pal.input.value : null;
+    const paletteMode = pal ? pal.mode : 'all';
     pal = null;
     clearTimeout(searchTimer);
     searchSeq++;
@@ -99,18 +100,28 @@
       else history.replaceState(null, '', next);
     }
     const samePage = location.pathname === prev.path;
-    window.scrollTo(0, samePage ? prev.scroll : 0);
+    // Opening, closing or switching a task keeps the list or board where it was.
+    const sameScreen = screenOf(location.pathname) === screenOf(prev.path);
+    window.scrollTo(0, sameScreen ? prev.scroll : 0);
     const board = $('.board-scroll');
-    if (board && samePage) board.scrollLeft = prev.boardScroll;
+    if (board && sameScreen) {
+      board.scrollLeft = prev.boardScroll;
+      // The open panel makes the board narrower, so bring the opened card into view.
+      if (!samePage) $('.card.is-selected')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    }
     // On a narrow screen the task panel sits below the list, so a newly opened task scrolls into view.
     const opened = panel();
     if (!samePage && opened && window.innerWidth < 960) opened.scrollIntoView({ block: 'start' });
     // Esc on the Search screen goes back to the screen that the user came from.
     if (location.pathname === '/search' && prev.path !== '/search') rememberSearchFrom(from);
     init(prev, samePage);
-    if (paletteText !== null && !$('dialog[open]')) openPalette(paletteText);
+    if (paletteText !== null && !$('dialog[open]')) openPalette(paletteText, '', paletteMode);
     return true;
   }
+
+  // screenOf gives the screen of a path without its open task: /p/KEY/3 is /p/KEY, and
+  // /p/KEY/board/3 is /p/KEY/board.
+  const screenOf = (path) => path.replace(/^(\/p\/[^/]+(?:\/board)?)\/\d+$/, '$1');
 
   function cleanURL(href) {
     const u = new URL(href, location.href);
@@ -185,6 +196,7 @@
       field.setSelectionRange(field.value.length, field.value.length);
     }
     initNotes();
+    labelPanelResize();
     serverToast();
 
     // On the Search screen, the cursor is in the search box after each swap: on arrival,
@@ -202,6 +214,93 @@
       checkKey(input);
     });
   }
+
+  // ---------- Width of the task panel ----------
+
+  // The handle at the left edge of the task panel changes its width: a drag, or the
+  // arrow keys when it has the focus (Shift for bigger steps). A double-click goes back
+  // to the usual width. The width is kept for the next visits.
+  const PANEL_WIDTH = 'docket.panelWidth';
+  const PANEL_MIN = 300;
+  const LIST_MIN = 400;
+
+  function panelMax() {
+    const split = $('.split');
+    return split ? Math.max(PANEL_MIN, split.clientWidth - LIST_MIN) : Infinity;
+  }
+
+  function setPanelWidth(px, save = true) {
+    const root = document.documentElement.style;
+    if (px === null) {
+      root.removeProperty('--panel-width');
+      if (save) localStorage.removeItem(PANEL_WIDTH);
+    } else {
+      px = Math.round(Math.max(PANEL_MIN, Math.min(px, panelMax())));
+      root.setProperty('--panel-width', `${px}px`);
+      if (save) localStorage.setItem(PANEL_WIDTH, String(px));
+    }
+    labelPanelResize();
+  }
+
+  // labelPanelResize tells screen readers the width, as the separator role asks.
+  function labelPanelResize() {
+    const handle = $('[data-panel-resize]');
+    const p = panel();
+    if (!handle || !p) return;
+    handle.setAttribute('aria-valuemin', String(PANEL_MIN));
+    handle.setAttribute('aria-valuemax', String(Math.round(panelMax())));
+    handle.setAttribute('aria-valuenow', String(Math.round(p.getBoundingClientRect().width)));
+  }
+
+  try {
+    const saved = Number(localStorage.getItem(PANEL_WIDTH));
+    if (saved > 0) document.documentElement.style.setProperty('--panel-width', `${saved}px`);
+  } catch {
+    // No storage: the panel has the usual width.
+  }
+
+  document.addEventListener('pointerdown', (e) => {
+    const handle = e.target.closest?.('[data-panel-resize]');
+    if (!handle || e.button !== 0 || !panel()) return;
+    e.preventDefault();
+    const right = panel().getBoundingClientRect().right;
+    handle.setPointerCapture(e.pointerId);
+    handle.classList.add('is-dragging');
+    document.body.classList.add('is-resizing');
+    let width = null;
+    const drag = (ev) => {
+      width = right - ev.clientX;
+      setPanelWidth(width, false);
+    };
+    const end = () => {
+      handle.removeEventListener('pointermove', drag);
+      handle.removeEventListener('pointerup', end);
+      handle.removeEventListener('pointercancel', end);
+      handle.classList.remove('is-dragging');
+      document.body.classList.remove('is-resizing');
+      if (width !== null) setPanelWidth(width);
+    };
+    handle.addEventListener('pointermove', drag);
+    handle.addEventListener('pointerup', end);
+    handle.addEventListener('pointercancel', end);
+  });
+
+  document.addEventListener('dblclick', (e) => {
+    if (e.target.closest?.('[data-panel-resize]')) setPanelWidth(null);
+  });
+
+  // In the capture phase, so the page's keys (h, l, the arrows) do not act as well.
+  document.addEventListener('keydown', (e) => {
+    if (!e.target.matches?.('[data-panel-resize]') || !panel()) return;
+    const step = e.shiftKey ? 80 : 20;
+    const width = panel().getBoundingClientRect().width;
+    if (e.key === 'ArrowLeft') setPanelWidth(width + step);
+    else if (e.key === 'ArrowRight') setPanelWidth(width - step);
+    else if (e.key === 'Home') setPanelWidth(PANEL_MIN);
+    else if (e.key === 'End') setPanelWidth(panelMax());
+    else return;
+    e.preventDefault();
+  }, true);
 
   // ---------- Rows and selection ----------
 
@@ -508,6 +607,11 @@
   document.addEventListener('dragstart', (e) => {
     const card = e.target.closest?.('.card[data-task]');
     if (!card) return;
+    // A drop would post a change and swap the page, losing an edit mode's typed text.
+    if ($('[data-edit]')) {
+      e.preventDefault();
+      return;
+    }
     closeMenu();
     card.classList.add('is-dragging');
     e.dataTransfer.effectAllowed = 'move';
@@ -534,6 +638,7 @@
     if (!col) return;
     e.preventDefault();
     unmarkColumns(null);
+    if ($('[data-edit]')) return;
     // An earlier change may have swapped the page during the drag, so find the card as it is now.
     const card = $(`.card[data-task="${CSS.escape(e.dataTransfer.getData(CARD_TYPE))}"]`);
     if (card) placeCard(card, col);
@@ -774,24 +879,29 @@
   // pal is the open palette: its elements, the option that Enter runs, and the tasks for
   // Go to that came from the server for the text in the box.
   let pal = null;
-  // The hint that the server put in each palette, before an error took its place.
-  const paletteHints = new WeakMap();
+  // The palette has three modes. "all" (⌘K) has the commands, the places to go and a new
+  // task. "task" (New task, c, + Add task) and "project" (New project) make only that, and
+  // show a hint for it. Backspace in an empty box goes from a mode to all.
+  const PALETTE_MODES = {
+    all: { label: '', name: 'Command or new task' },
+    task: { label: 'New task', name: 'New task' },
+    project: { label: 'New project', name: 'New project' },
+  };
 
-  function openPalette(text = '', error = '') {
+  function openPalette(text = '', error = '', mode = 'all') {
     closeMenu();
     $$('dialog[open]').forEach((d) => d.close());
     const d = $('[data-palette]');
     if (!d) return;
-    const hint = $('[data-palette-hint]', d);
-    if (!paletteHints.has(hint)) paletteHints.set(hint, hint.innerHTML);
-    hint.innerHTML = paletteHints.get(hint);
-    hint.classList.remove('is-error');
+    const input = $('[data-palette-input]', d);
+    if (!input.dataset.placeholderAll) input.dataset.placeholderAll = input.placeholder;
     pal = {
       d,
-      input: $('[data-palette-input]', d),
+      input,
       list: $('[data-palette-list]', d),
-      hint,
+      hint: $('[data-palette-hint]', d),
       items: $('template[data-palette-items]', d).content,
+      mode: 'all',
       active: null,
       picked: false, // the user chose the active option with the arrows or the pointer
       tasks: [],
@@ -799,11 +909,35 @@
       tasksDone: false, // the server answered for tasksFor
       timer: null,
     };
-    pal.input.value = text;
+    input.value = text;
+    setPaletteMode(mode);
     d.showModal();
-    pal.input.focus();
-    renderPalette();
+    input.focus();
     if (error) showPaletteError(error);
+  }
+
+  function setPaletteMode(mode) {
+    const { d, input } = pal;
+    pal.mode = PALETTE_MODES[mode] ? mode : 'all';
+    const m = PALETTE_MODES[pal.mode];
+    const chip = $('[data-palette-mode]', d);
+    chip.textContent = m.label;
+    chip.hidden = !m.label;
+    $('[data-palette-label]', d).textContent = m.name;
+    d.setAttribute('aria-label', pal.mode === 'all' ? 'Commands and new task' : m.name);
+    const key = `placeholder${pal.mode[0].toUpperCase()}${pal.mode.slice(1)}`;
+    input.placeholder = input.dataset[key] || '';
+    const tab = $('[data-palette-tab]', d);
+    if (tab) tab.hidden = pal.mode === 'project';
+    $('[data-palette-back]', d).hidden = pal.mode === 'all';
+    paletteChanged();
+  }
+
+  // resetPaletteHint puts the hint of the mode back, after an error took its place.
+  function resetPaletteHint() {
+    const tpl = $(`template[data-hint="${pal.mode}"]`, pal.d);
+    if (tpl) pal.hint.replaceChildren(tpl.content.cloneNode(true));
+    pal.hint.classList.remove('is-error');
   }
 
   function closePalette() {
@@ -899,12 +1033,77 @@
     }, 100);
   }
 
+  // projectLine reads the line of the New project mode: the name, and the key in
+  // brackets at the end, for example "Nightlight (NL)". Without one, the key comes from
+  // the name, as in the New project dialog.
+  function projectLine(text) {
+    const m = /^(.*?)\s*\(\s*([^()]*?)\s*\)\s*$/.exec(text);
+    const name = (m ? m[1] : text).trim();
+    const key = (m ? m[2] : autoKey(name)).toUpperCase();
+    return { name, key };
+  }
+
+  // projectOption is the Create option of the New project mode, or the reason why the
+  // line cannot make a project.
+  function projectOption(text) {
+    const { name, key } = projectLine(text);
+    if (!name) return null;
+    const o = el('div', 'opt');
+    o.setAttribute('role', 'option');
+    o.dataset.id = 'create:project';
+    o.dataset.createProject = '';
+    const grow = el('span', 'grow');
+    const owner = $$('.opt', pal.items).find((p) => p.dataset.key === key);
+    let problem = '';
+    if (!/^[A-Z][A-Z0-9]{1,3}$/.test(key)) problem = `${key || 'The key'}: a key is 2 to 4 letters or digits, and starts with a letter.`;
+    else if (owner) problem = `${key} is in use by ${owner.dataset.name}. Put a different key in brackets.`;
+    if (problem) {
+      o.classList.add('is-disabled');
+      o.setAttribute('aria-disabled', 'true');
+      grow.textContent = problem;
+      o.append(paletteIcon('plus'), grow);
+      return o;
+    }
+    grow.append('New project ', el('strong', '', name));
+    o.append(paletteIcon('plus'), grow, el('span', 'meta', `Task IDs ${key}-1`));
+    return o;
+  }
+
+  // drawPalette shows the groups of options, and marks the one that Enter runs.
+  function drawPalette(groups) {
+    const { list } = pal;
+    list.replaceChildren();
+    let n = 0;
+    groups.forEach(([label, opts]) => {
+      if (!opts.length) return;
+      const group = el('div');
+      group.setAttribute('role', 'group');
+      const head = el('h2', '', label);
+      head.id = `palette-${label === 'Create' ? 'create' : 'goto'}`;
+      group.setAttribute('aria-labelledby', head.id);
+      group.append(head);
+      opts.forEach((o) => {
+        const c = document.importNode(o, true);
+        c.id = `palette-opt-${n++}`;
+        group.append(c);
+      });
+      list.append(group);
+    });
+    markActive(false);
+  }
+
   // renderPalette builds the list for the text in the box. Create has the new task and
   // the commands; Go to has the project of the key, the views and projects that match,
   // the tasks from the server, and a search for the text.
   function renderPalette() {
-    const { d, input, list, items } = pal;
+    const { d, input, items } = pal;
     const text = input.value.trim();
+    if (pal.mode === 'project') {
+      const o = projectOption(text);
+      pal.active = o ? o.dataset.id : null;
+      drawPalette([['Create', o ? [o] : []]]);
+      return;
+    }
     const words = text.toLowerCase().split(/\s+/).filter(Boolean);
     const all = $$('.opt', items);
     const projectFor = (key) => all.find((o) => o.dataset.key === key);
@@ -913,13 +1112,26 @@
       const hay = o.dataset.match.toLowerCase().split(/\s+/);
       return words.every((w) => hay.some((h) => h.startsWith(w)));
     };
-    fetchTasks(q.title, q.key);
+    const taskMode = pal.mode === 'task';
+    if (!taskMode) fetchTasks(q.title, q.key);
 
     const target = projectFor(q.key || d.dataset.defaultKey);
     const newTask = q.title && target ? taskOption(q, target) : null;
+    if (taskMode) {
+      // Only the new task; with no project yet, the way to make one.
+      const make = target ? newTask : all.find((o) => o.dataset.command === 'new-project');
+      pal.active = make?.dataset.id ?? null;
+      drawPalette([['Create', make ? [make] : []]]);
+      return;
+    }
     const commands = all.filter((o) => o.dataset.group === 'create' && (!words.length || matches(o)));
-    const keyProject = q.key ? projectFor(q.key) : null;
-    const places = all.filter((o) => o.dataset.group === 'goto' && o !== keyProject &&
+    // The project of the key is a place to go only while the line is the key alone. With a
+    // title after it, the line is a new task in that project, and a "Project:" option
+    // would look like the way to pick the project for it: Enter there would only go to
+    // the project, and the task would not be made.
+    const lineProject = q.key ? projectFor(q.key) : null;
+    const keyProject = q.title ? null : lineProject;
+    const places = all.filter((o) => o.dataset.group === 'goto' && o !== lineProject &&
       (words.length ? matches(o) : !o.hasAttribute('data-archived')));
     const create = [newTask, ...commands].filter(Boolean);
     // A line that is a task ID goes to the task also before the server answers, so a
@@ -948,25 +1160,7 @@
         ((q.key || q.type || q.flag) && newTask ? newTask : named || newTask || create[0] || goTo[0]);
       pal.active = first?.dataset.id ?? null;
     }
-
-    list.replaceChildren();
-    let n = 0;
-    [['Create', create], ['Go to', goTo]].forEach(([label, opts]) => {
-      if (!opts.length) return;
-      const group = el('div');
-      group.setAttribute('role', 'group');
-      const head = el('h2', '', label);
-      head.id = `palette-${label === 'Create' ? 'create' : 'goto'}`;
-      group.setAttribute('aria-labelledby', head.id);
-      group.append(head);
-      opts.forEach((o) => {
-        const c = document.importNode(o, true);
-        c.id = `palette-opt-${n++}`;
-        group.append(c);
-      });
-      list.append(group);
-    });
-    markActive(false);
+    drawPalette([['Create', create], ['Go to', goTo]]);
   }
 
   function markActive(scroll) {
@@ -1012,8 +1206,7 @@
 
   function paletteChanged() {
     pal.picked = false;
-    pal.hint.innerHTML = paletteHints.get(pal.hint);
-    pal.hint.classList.remove('is-error');
+    resetPaletteHint();
     renderPalette();
   }
 
@@ -1024,23 +1217,48 @@
       // the line, so nothing typed is lost.
       const line = pal.input.value;
       const key = pal.d.dataset.defaultKey;
+      const mode = pal.mode;
       closePalette();
       post('/tasks', { quick: line, project: key }).then((done) => {
-        if (done !== true && !$('dialog[open]')) openPalette(line, typeof done === 'string' ? done : '');
+        if (done !== true && !$('dialog[open]')) openPalette(line, typeof done === 'string' ? done : '', mode);
+      });
+      return;
+    }
+    if (o.hasAttribute('data-create-project')) {
+      // As for a task: if the server refuses the project, the palette opens again.
+      const line = pal.input.value;
+      const { name, key } = projectLine(line);
+      closePalette();
+      post('/projects', { name, key, palette: '1' }).then((done) => {
+        if (done !== true && !$('dialog[open]')) openPalette(line, typeof done === 'string' ? done : '', 'project');
       });
       return;
     }
     const command = o.dataset.command;
+    if (command === 'new-project') {
+      // The New project command turns the palette into the New project mode.
+      pal.input.value = '';
+      setPaletteMode('project');
+      return;
+    }
     closePalette();
-    if (command === 'new-project') openDialog('new-project');
+    if (command === 'archive-project') post(o.dataset.action, {});
     else if (command === 'archive-project') post(o.dataset.action, {});
     else if (o.dataset.href) visit(o.dataset.href);
   }
 
+  // isPaletteKey is true for the keys that open and close the command palette: ⌘K and
+  // ⇧⌘P (Ctrl K and Ctrl Shift P on other systems). With Shift and ⌘ held, some browsers
+  // give "p" and some "P".
+  const isPaletteKey = (e) => {
+    const k = e.key.toLowerCase();
+    return (e.metaKey || e.ctrlKey) && !e.altKey && ((!e.shiftKey && k === 'k') || (e.shiftKey && k === 'p'));
+  };
+
   function paletteKey(e) {
     const opts = $$('.opt', pal.list);
     const i = opts.findIndex((o) => o.dataset.id === pal.active);
-    if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+    if (isPaletteKey(e)) {
       closePalette();
     } else if (e.key === 'ArrowDown' || (e.ctrlKey && e.key === 'n')) {
       if (opts.length) setActive(opts[(i + 1) % opts.length]);
@@ -1049,7 +1267,9 @@
     } else if (e.key === 'Enter') {
       runOption(opts[i]);
     } else if (e.key === 'Tab') {
-      pickProject(e.shiftKey ? -1 : 1);
+      if (pal.mode !== 'project') pickProject(e.shiftKey ? -1 : 1);
+    } else if (e.key === 'Backspace' && !pal.input.value && pal.mode !== 'all') {
+      setPaletteMode('all');
     } else {
       return; // Esc closes the dialog natively.
     }
@@ -1080,11 +1300,11 @@
       return;
     }
     const dialog = $('dialog[open]');
-    // ⌘K opens the command palette, also from a text box, but not over a dialog or in
+    // ⌘K and ⇧⌘P open the command palette, also from a text box, but not over a dialog or in
     // an edit mode, whose typed text a command would lose. The edit mode can be open
     // with the focus outside it, for example after a click on the page.
     const editing = Boolean($('[data-edit]'));
-    if ((e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'k') {
+    if (isPaletteKey(e)) {
       if (dialog || editing) return;
       e.preventDefault();
       openPalette();
@@ -1108,6 +1328,9 @@
       searchKey(e);
       return;
     }
+    // An edit mode open with the focus outside it: a key that changes a task or goes to
+    // another page would swap the page and lose the typed text, so only j and k work.
+    if (editing && !['j', 'k', 'ArrowDown', 'ArrowUp'].includes(e.key)) return;
     // ⌘Enter on the Notes page makes a task from the selected line.
     if ((e.metaKey || e.ctrlKey) && e.key === 'Enter' && !isTyping(e.target)) {
       const line = selectedRow();
@@ -1168,7 +1391,7 @@
       }
       case 'c':
         if (editing) return;
-        openPalette();
+        openPalette('', '', 'task');
         break;
       case '/': {
         // Search. On the Search screen, / goes back to the search box.
@@ -1249,9 +1472,10 @@
       if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) closePalette();
       return;
     }
-    if (e.target.closest('[data-open-palette]')) {
+    const paletteOpener = e.target.closest('[data-open-palette]');
+    if (paletteOpener) {
       e.preventDefault();
-      openPalette();
+      openPalette('', '', paletteOpener.dataset.openPalette || 'all');
       return;
     }
     const opener = e.target.closest('[data-open-dialog]');
