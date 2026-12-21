@@ -10,7 +10,7 @@
 <div class="col-cards">
 {{range .Tasks}}{{template "card" dict "T" . "Sel" $d.Selected}}{{end}}
 </div>
-{{if and (eq .Status "inbox") (not $p.Archived)}}<a href="{{withDialog $.URI "new-task"}}" class="add" data-open-dialog="new-task">+ Add task</a>{{end}}
+{{if and (eq .Status "inbox") (not $p.Archived)}}<a href="{{withDialog $.URI "new-task"}}" class="add" data-open-palette="task">+ Add task</a>{{end}}
 {{if .Earlier}}<a href="/p/{{$p.Key}}/board?done=1" class="add quiet">+ {{.Earlier}} earlier</a>{{end}}
 {{if .Fewer}}<a href="/p/{{$p.Key}}/board" class="add quiet">Show recent only</a>{{end}}
 </section>

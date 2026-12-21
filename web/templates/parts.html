@@ -2,7 +2,7 @@
 <nav class="sidebar" aria-label="Sidebar">
 <a href="/" class="sidebar-brand"><img src="/static/icon.svg" width="20" height="20" alt="">Docket</a>
 <div class="sidebar-actions">
-<a href="{{withDialog .URI "new-task"}}" class="btn btn-primary" data-open-palette>{{plusIcon}}New task<kbd class="kbd">C</kbd></a>
+<a href="{{withDialog .URI "new-task"}}" class="btn btn-primary" data-open-palette="task">{{plusIcon}}New task<kbd class="kbd">C</kbd></a>
 <a href="/search" class="btn{{if eq .Nav "search"}} active{{end}}"{{if eq .Nav "search"}} aria-current="page"{{end}}>{{searchIcon}}Search<kbd class="kbd">/</kbd></a>
 </div>
 <div class="side-group">
@@ -12,7 +12,7 @@
 <a href="/archive" class="side-link"{{if eq .Nav "archive"}} aria-current="page"{{end}}>Archive{{if .ArchiveCount}}<span class="count">{{.ArchiveCount}}</span>{{end}}</a>
 </div>
 <div class="side-group">
-<div class="side-head"><h2>Projects</h2><a href="{{withDialog .URI "new-project"}}" class="btn btn-icon" aria-label="New project" title="New project" data-open-dialog="new-project">{{plusIcon}}</a></div>
+<div class="side-head"><h2>Projects</h2><a href="{{withDialog .URI "new-project"}}" class="btn btn-icon" aria-label="New project" title="New project" data-open-palette="project">{{plusIcon}}</a></div>
 {{range .Projects}}<a href="/p/{{.Key}}" class="side-link"{{if eq $.Nav .Key}} aria-current="page"{{end}}><span class="dot" style="background: {{.Color}}" aria-hidden="true"></span>{{.Name}}{{if .Open}}<span class="count">{{.Open}}</span>{{end}}</a>
 {{end}}
 </div>
@@ -133,7 +133,7 @@
 <div class="dialog-foot">
 <span class="spacer"></span>
 <button type="submit" class="btn" formmethod="dialog" formnovalidate>Cancel</button>
-<a href="{{withDialog .URI "new-project"}}" class="btn btn-primary" data-open-dialog="new-project">New project</a>
+<a href="{{withDialog .URI "new-project"}}" class="btn btn-primary" data-open-palette="project">New project</a>
 </div>
 {{end}}
 </form>
@@ -236,16 +236,22 @@
 {{define "palette"}}
 <dialog id="palette" class="palette" aria-label="Commands and new task" data-palette data-default-key="{{.NewTaskKey}}" data-keys="{{range $i, $p := .Projects}}{{if $i}} {{end}}{{$p.Key}}{{end}}">
 <div class="palette-input">
-<label for="palette-input" class="visually-hidden">Command or new task</label>
-<input id="palette-input" type="text" autocomplete="off" spellcheck="false" role="combobox" aria-expanded="true" aria-controls="palette-list" aria-autocomplete="list" placeholder="{{if .Projects}}A command, or a new task: {{(index .Projects 0).Key | lower}} fix the login #bug{{else}}A command{{end}}" data-palette-input>
+<span class="palette-mode label label-info" data-palette-mode hidden></span>
+<label for="palette-input" class="visually-hidden" data-palette-label>Command or new task</label>
+<input id="palette-input" type="text" autocomplete="off" spellcheck="false" role="combobox" aria-expanded="true" aria-controls="palette-list" aria-autocomplete="list" placeholder="{{if .Projects}}A command, or a new task: {{(index .Projects 0).Key | lower}} fix the login #bug{{else}}A command{{end}}" data-placeholder-task="{{if .Projects}}{{(index .Projects 0).Key | lower}} fix the login #bug{{else}}Make a project first{{end}}" data-placeholder-project="Project name, for example Nightlight" data-palette-input>
 <kbd class="kbd">esc</kbd>
 </div>
 <p class="palette-hint" data-palette-hint>{{if .Projects}}Start with a project key, or press <kbd class="kbd">tab</kbd> to pick one. <code>#bug</code> or <code>#enhancement</code> sets the type, <code>!now</code> flags it.{{else}}Make a project first. Each task is in one project.{{end}}</p>
+{{/* The hint for each mode of the palette: all (commands, places and a new task), task and project. */}}
+<template data-hint="all">{{if .Projects}}Start with a project key, or press <kbd class="kbd">tab</kbd> to pick one. <code>#bug</code> or <code>#enhancement</code> sets the type, <code>!now</code> flags it.{{else}}Make a project first. Each task is in one project.{{end}}</template>
+<template data-hint="task">{{if .Projects}}Type the title. Start with a project key, or press <kbd class="kbd">tab</kbd> to pick one; without one, the task goes into {{with .NewTaskKey}}{{.}}{{end}}. <code>#bug</code> or <code>#enhancement</code> sets the type, <code>!now</code> flags it.{{else}}Make a project first. Each task is in one project.{{end}}</template>
+<template data-hint="project">Type the name. Docket makes the key for task IDs from it; to choose the key, put it in brackets: <code>Nightlight (NL)</code>. The project gets the next free color, and Edit project changes it.</template>
 <div id="palette-list" class="palette-list" role="listbox" aria-label="Results" data-palette-list></div>
 <div class="palette-foot">
 <span><kbd class="kbd">↑</kbd> <kbd class="kbd">↓</kbd> choose</span>
 <span><kbd class="kbd">↵</kbd> run</span>
-{{if .Projects}}<span><kbd class="kbd">tab</kbd> pick project</span>{{end}}
+{{if .Projects}}<span data-palette-tab><kbd class="kbd">tab</kbd> pick project</span>{{end}}
+<span data-palette-back hidden><kbd class="kbd">⌫</kbd> all commands</span>
 </div>
 <template data-palette-items>
 <div class="opt" role="option" data-group="create" data-id="cmd:new-project" data-command="new-project" data-match="new project create">{{plusIcon}}<span class="grow">New project</span></div>

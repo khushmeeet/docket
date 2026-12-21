@@ -795,6 +795,12 @@ dialog::backdrop {
   gap: 8px;
   align-items: center;
 }
+.palette-mode {
+  flex: none;
+}
+.palette-mode[hidden] {
+  display: none;
+}
 .palette-input input {
   flex: 1;
   max-width: none;

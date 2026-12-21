@@ -98,7 +98,7 @@ The sidebar has a warm grey background and goes from the top to the bottom of th
 - The Docket icon and name. A click on the name opens the Now screen.
 - The New task button and the Search button, each with its keyboard shortcut.
 - Views: Inbox, Now, and Archive. Inbox and Now show their number of open tasks. Archive shows the number of items on the Archive screen: archived projects, and tasks archived alone.
-- Projects: each project shows its color dot, its name, and its number of open tasks. The + button next to Projects opens the New project dialog.
+- Projects: each project shows its color dot, its name, and its number of open tasks. The + button next to Projects opens the command palette for a new project.
 
 The selected view or project has a raised background.
 
@@ -199,7 +199,11 @@ The Archive screen shows the archived projects and tasks. Docket does not delete
 
 ### New project
 
-The + button next to Projects in the sidebar opens the New project dialog. The command palette also has the New project command.
+The + button next to Projects in the sidebar opens the command palette for a new project, with the label New project and a hint. The New project command in the palette does the same. The user types the name, and Enter makes the project.
+
+- Docket makes the key from the name. To choose the key, the user puts it in brackets after the name, for example `Nightlight (NL)`. The palette shows the key before Enter, and says when the key is in use or not correct.
+- The project gets the first of the eight colors that no project in the sidebar has. Edit project changes it.
+- Without JavaScript, the + button opens the New project dialog, with the fields below.
 
 - Name: the name of the project.
 - Key: 2 to 4 letters or digits. The first character is a letter. Docket keeps the key in capitals. It makes the key from the name, and the user can change it. Task IDs and quick add use the key, for example DK-1 and `dk fix login`.
@@ -221,7 +225,9 @@ The Edit button in the project header opens the Edit project dialog. It is the N
 
 ### Command palette
 
-The user opens the command palette with ⌘K. One text box has two functions: it runs commands and it adds tasks.
+The user opens the command palette with ⌘K or ⇧⌘P. One text box has two functions: it runs commands and it adds tasks.
+
+The New task button, the c key, and Add task on the board open the palette for a new task: it shows the label New task and a hint, and has only the new task. The + button next to Projects opens it for a new project. Backspace in the empty text box goes back to all commands. The palette is the only dialog to make tasks and projects; the dialogs stay only for use without JavaScript.
 
 - The results have two groups: Create and Go to.
 - Go to finds tasks, projects, and views.

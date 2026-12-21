@@ -38,7 +38,17 @@ adds the Notes page at `/p/KEY/notes`: one Markdown page for each project, where
 
 ## Command palette
 
-`⇧⌘P` or `⌘K` (`Ctrl Shift P` or `Ctrl K` elsewhere), `c`, or the New task button opens it. One text box:
+`⇧⌘P` or `⌘K` (`Ctrl Shift P` or `Ctrl K` elsewhere) opens it with all commands. It is also
+the only way to make tasks and projects:
+
+- **New task** (the button, `c`, or + Add task on the board) opens it for a new task, with
+  a hint; it has only the new task.
+- **New project** (the + next to Projects, or the New project command) opens it for a new
+  project. Type the name; the key comes from the name, or put it in brackets:
+  `Nightlight (NL)`. The project gets the next free color; Edit project changes it.
+- `Backspace` in the empty box goes back to all commands.
+
+With all commands, one text box does this:
 
 - **Quick add.** `hr fix log tailing #bug !now` makes a task in the project with key HR
   (capitals do not matter), type Bug fix, flagged, in Inbox. `#feature`, `#enhancement`,
@@ -53,7 +63,7 @@ adds the Notes page at `/p/KEY/notes`: one Markdown page for each project, where
   the first view, project or command whose name matches, or else makes the task. A
   command runs only by its own name: `nl` goes to Nightlight, never archives it.
 
-The New task dialog from step 1 is still there for use without JavaScript.
+The New task and New project dialogs are still there for use without JavaScript.
 
 ## Run
 

@@ -85,6 +85,7 @@
     // on its way is for the old page.
     closeMenu();
     const paletteText = pal ? pal.input.value : null;
+    const paletteMode = pal ? pal.mode : 'all';
     pal = null;
     clearTimeout(searchTimer);
     searchSeq++;
@@ -108,7 +109,7 @@
     // Esc on the Search screen goes back to the screen that the user came from.
     if (location.pathname === '/search' && prev.path !== '/search') rememberSearchFrom(from);
     init(prev, samePage);
-    if (paletteText !== null && !$('dialog[open]')) openPalette(paletteText);
+    if (paletteText !== null && !$('dialog[open]')) openPalette(paletteText, '', paletteMode);
     return true;
   }
 
@@ -862,24 +863,29 @@
   // pal is the open palette: its elements, the option that Enter runs, and the tasks for
   // Go to that came from the server for the text in the box.
   let pal = null;
-  // The hint that the server put in each palette, before an error took its place.
-  const paletteHints = new WeakMap();
+  // The palette has three modes. "all" (⌘K) has the commands, the places to go and a new
+  // task. "task" (New task, c, + Add task) and "project" (New project) make only that, and
+  // show a hint for it. Backspace in an empty box goes from a mode to all.
+  const PALETTE_MODES = {
+    all: { label: '', name: 'Command or new task' },
+    task: { label: 'New task', name: 'New task' },
+    project: { label: 'New project', name: 'New project' },
+  };
 
-  function openPalette(text = '', error = '') {
+  function openPalette(text = '', error = '', mode = 'all') {
     closeMenu();
     $$('dialog[open]').forEach((d) => d.close());
     const d = $('[data-palette]');
     if (!d) return;
-    const hint = $('[data-palette-hint]', d);
-    if (!paletteHints.has(hint)) paletteHints.set(hint, hint.innerHTML);
-    hint.innerHTML = paletteHints.get(hint);
-    hint.classList.remove('is-error');
+    const input = $('[data-palette-input]', d);
+    if (!input.dataset.placeholderAll) input.dataset.placeholderAll = input.placeholder;
     pal = {
       d,
-      input: $('[data-palette-input]', d),
+      input,
       list: $('[data-palette-list]', d),
-      hint,
+      hint: $('[data-palette-hint]', d),
       items: $('template[data-palette-items]', d).content,
+      mode: 'all',
       active: null,
       picked: false, // the user chose the active option with the arrows or the pointer
       tasks: [],
@@ -887,11 +893,35 @@
       tasksDone: false, // the server answered for tasksFor
       timer: null,
     };
-    pal.input.value = text;
+    input.value = text;
+    setPaletteMode(mode);
     d.showModal();
-    pal.input.focus();
-    renderPalette();
+    input.focus();
     if (error) showPaletteError(error);
+  }
+
+  function setPaletteMode(mode) {
+    const { d, input } = pal;
+    pal.mode = PALETTE_MODES[mode] ? mode : 'all';
+    const m = PALETTE_MODES[pal.mode];
+    const chip = $('[data-palette-mode]', d);
+    chip.textContent = m.label;
+    chip.hidden = !m.label;
+    $('[data-palette-label]', d).textContent = m.name;
+    d.setAttribute('aria-label', pal.mode === 'all' ? 'Commands and new task' : m.name);
+    const key = `placeholder${pal.mode[0].toUpperCase()}${pal.mode.slice(1)}`;
+    input.placeholder = input.dataset[key] || '';
+    const tab = $('[data-palette-tab]', d);
+    if (tab) tab.hidden = pal.mode === 'project';
+    $('[data-palette-back]', d).hidden = pal.mode === 'all';
+    paletteChanged();
+  }
+
+  // resetPaletteHint puts the hint of the mode back, after an error took its place.
+  function resetPaletteHint() {
+    const tpl = $(`template[data-hint="${pal.mode}"]`, pal.d);
+    if (tpl) pal.hint.replaceChildren(tpl.content.cloneNode(true));
+    pal.hint.classList.remove('is-error');
   }
 
   function closePalette() {
@@ -987,12 +1017,77 @@
     }, 100);
   }
 
+  // projectLine reads the line of the New project mode: the name, and the key in
+  // brackets at the end, for example "Nightlight (NL)". Without one, the key comes from
+  // the name, as in the New project dialog.
+  function projectLine(text) {
+    const m = /^(.*?)\s*\(\s*([^()]*?)\s*\)\s*$/.exec(text);
+    const name = (m ? m[1] : text).trim();
+    const key = (m ? m[2] : autoKey(name)).toUpperCase();
+    return { name, key };
+  }
+
+  // projectOption is the Create option of the New project mode, or the reason why the
+  // line cannot make a project.
+  function projectOption(text) {
+    const { name, key } = projectLine(text);
+    if (!name) return null;
+    const o = el('div', 'opt');
+    o.setAttribute('role', 'option');
+    o.dataset.id = 'create:project';
+    o.dataset.createProject = '';
+    const grow = el('span', 'grow');
+    const owner = $$('.opt', pal.items).find((p) => p.dataset.key === key);
+    let problem = '';
+    if (!/^[A-Z][A-Z0-9]{1,3}$/.test(key)) problem = `${key || 'The key'}: a key is 2 to 4 letters or digits, and starts with a letter.`;
+    else if (owner) problem = `${key} is in use by ${owner.dataset.name}. Put a different key in brackets.`;
+    if (problem) {
+      o.classList.add('is-disabled');
+      o.setAttribute('aria-disabled', 'true');
+      grow.textContent = problem;
+      o.append(paletteIcon('plus'), grow);
+      return o;
+    }
+    grow.append('New project ', el('strong', '', name));
+    o.append(paletteIcon('plus'), grow, el('span', 'meta', `Task IDs ${key}-1`));
+    return o;
+  }
+
+  // drawPalette shows the groups of options, and marks the one that Enter runs.
+  function drawPalette(groups) {
+    const { list } = pal;
+    list.replaceChildren();
+    let n = 0;
+    groups.forEach(([label, opts]) => {
+      if (!opts.length) return;
+      const group = el('div');
+      group.setAttribute('role', 'group');
+      const head = el('h2', '', label);
+      head.id = `palette-${label === 'Create' ? 'create' : 'goto'}`;
+      group.setAttribute('aria-labelledby', head.id);
+      group.append(head);
+      opts.forEach((o) => {
+        const c = document.importNode(o, true);
+        c.id = `palette-opt-${n++}`;
+        group.append(c);
+      });
+      list.append(group);
+    });
+    markActive(false);
+  }
+
   // renderPalette builds the list for the text in the box. Create has the new task and
   // the commands; Go to has the project of the key, the views and projects that match,
   // the tasks from the server, and a search for the text.
   function renderPalette() {
-    const { d, input, list, items } = pal;
+    const { d, input, items } = pal;
     const text = input.value.trim();
+    if (pal.mode === 'project') {
+      const o = projectOption(text);
+      pal.active = o ? o.dataset.id : null;
+      drawPalette([['Create', o ? [o] : []]]);
+      return;
+    }
     const words = text.toLowerCase().split(/\s+/).filter(Boolean);
     const all = $$('.opt', items);
     const projectFor = (key) => all.find((o) => o.dataset.key === key);
@@ -1001,10 +1096,18 @@
       const hay = o.dataset.match.toLowerCase().split(/\s+/);
       return words.every((w) => hay.some((h) => h.startsWith(w)));
     };
-    fetchTasks(q.title, q.key);
+    const taskMode = pal.mode === 'task';
+    if (!taskMode) fetchTasks(q.title, q.key);
 
     const target = projectFor(q.key || d.dataset.defaultKey);
     const newTask = q.title && target ? taskOption(q, target) : null;
+    if (taskMode) {
+      // Only the new task; with no project yet, the way to make one.
+      const make = target ? newTask : all.find((o) => o.dataset.command === 'new-project');
+      pal.active = make?.dataset.id ?? null;
+      drawPalette([['Create', make ? [make] : []]]);
+      return;
+    }
     const commands = all.filter((o) => o.dataset.group === 'create' && (!words.length || matches(o)));
     // The project of the key is a place to go only while the line is the key alone. With a
     // title after it, the line is a new task in that project, and a "Project:" option
@@ -1041,25 +1144,7 @@
         ((q.key || q.type || q.flag) && newTask ? newTask : named || newTask || create[0] || goTo[0]);
       pal.active = first?.dataset.id ?? null;
     }
-
-    list.replaceChildren();
-    let n = 0;
-    [['Create', create], ['Go to', goTo]].forEach(([label, opts]) => {
-      if (!opts.length) return;
-      const group = el('div');
-      group.setAttribute('role', 'group');
-      const head = el('h2', '', label);
-      head.id = `palette-${label === 'Create' ? 'create' : 'goto'}`;
-      group.setAttribute('aria-labelledby', head.id);
-      group.append(head);
-      opts.forEach((o) => {
-        const c = document.importNode(o, true);
-        c.id = `palette-opt-${n++}`;
-        group.append(c);
-      });
-      list.append(group);
-    });
-    markActive(false);
+    drawPalette([['Create', create], ['Go to', goTo]]);
   }
 
   function markActive(scroll) {
@@ -1105,8 +1190,7 @@
 
   function paletteChanged() {
     pal.picked = false;
-    pal.hint.innerHTML = paletteHints.get(pal.hint);
-    pal.hint.classList.remove('is-error');
+    resetPaletteHint();
     renderPalette();
   }
 
@@ -1117,15 +1201,32 @@
       // the line, so nothing typed is lost.
       const line = pal.input.value;
       const key = pal.d.dataset.defaultKey;
+      const mode = pal.mode;
       closePalette();
       post('/tasks', { quick: line, project: key }).then((done) => {
-        if (done !== true && !$('dialog[open]')) openPalette(line, typeof done === 'string' ? done : '');
+        if (done !== true && !$('dialog[open]')) openPalette(line, typeof done === 'string' ? done : '', mode);
+      });
+      return;
+    }
+    if (o.hasAttribute('data-create-project')) {
+      // As for a task: if the server refuses the project, the palette opens again.
+      const line = pal.input.value;
+      const { name, key } = projectLine(line);
+      closePalette();
+      post('/projects', { name, key, palette: '1' }).then((done) => {
+        if (done !== true && !$('dialog[open]')) openPalette(line, typeof done === 'string' ? done : '', 'project');
       });
       return;
     }
     const command = o.dataset.command;
+    if (command === 'new-project') {
+      // The New project command turns the palette into the New project mode.
+      pal.input.value = '';
+      setPaletteMode('project');
+      return;
+    }
     closePalette();
-    if (command === 'new-project') openDialog('new-project');
+    if (command === 'archive-project') post(o.dataset.action, {});
     else if (command === 'archive-project') post(o.dataset.action, {});
     else if (o.dataset.href) visit(o.dataset.href);
   }
@@ -1150,7 +1251,9 @@
     } else if (e.key === 'Enter') {
       runOption(opts[i]);
     } else if (e.key === 'Tab') {
-      pickProject(e.shiftKey ? -1 : 1);
+      if (pal.mode !== 'project') pickProject(e.shiftKey ? -1 : 1);
+    } else if (e.key === 'Backspace' && !pal.input.value && pal.mode !== 'all') {
+      setPaletteMode('all');
     } else {
       return; // Esc closes the dialog natively.
     }
@@ -1269,7 +1372,7 @@
       }
       case 'c':
         if (editing) return;
-        openPalette();
+        openPalette('', '', 'task');
         break;
       case '/': {
         // Search. On the Search screen, / goes back to the search box.
@@ -1350,9 +1453,10 @@
       if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) closePalette();
       return;
     }
-    if (e.target.closest('[data-open-palette]')) {
+    const paletteOpener = e.target.closest('[data-open-palette]');
+    if (paletteOpener) {
       e.preventDefault();
-      openPalette();
+      openPalette('', '', paletteOpener.dataset.openPalette || 'all');
       return;
     }
     const opener = e.target.closest('[data-open-dialog]');

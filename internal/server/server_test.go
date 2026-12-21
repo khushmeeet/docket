@@ -122,6 +122,17 @@ func TestProjectsAndTasks(t *testing.T) {
 	_, body := get(t, ts, loc)
 	wantContains(t, body, "NL is in use by Nightlight.", `value="Night"`, `<dialog id="new-project" class="dialog" aria-labelledby="np-head" open>`)
 
+	// From the command palette, a project has no color: it gets the next free one, Coral
+	// after Nightlight's Amber. A refused project answers 422 with the reason, for the palette.
+	code, loc = post(t, ts, "/projects", url.Values{"name": {"Home lab"}, "key": {"HL"}, "palette": {"1"}, "back": {"/"}})
+	wantRedirect(t, code, loc, "/p/HL/notes")
+	_, body = get(t, ts, "/p/HL")
+	wantContains(t, body, `<span class="dot" style="background: #F0896A" aria-hidden="true"></span>Home lab`)
+	if code, _ := post(t, ts, "/projects", url.Values{"name": {"Home"}, "key": {"HL"}, "palette": {"1"}, "back": {"/"}}); code != http.StatusUnprocessableEntity {
+		t.Errorf("palette project with a key in use: %d, want 422", code)
+	}
+	post(t, ts, "/p/HL/archive", url.Values{"back": {"/"}})
+
 	code, loc = post(t, ts, "/tasks", url.Values{"project": {"NL"}, "title": {"Shareable link"}, "type": {"bugfix"}, "back": {"/p/NL"}})
 	if code != http.StatusSeeOther || !strings.HasPrefix(loc, "/p/NL?") || !strings.Contains(loc, "made=NL-1") {
 		t.Fatalf("new task: %d to %q", code, loc)
