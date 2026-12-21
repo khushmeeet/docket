@@ -717,3 +717,27 @@ func TestMoveTaskToProject(t *testing.T) {
 		t.Errorf("a description over the limit gives %d, want 422", code)
 	}
 }
+
+// A task ID in a description is a chip that opens the task, as in the notes.
+func TestDescriptionChips(t *testing.T) {
+	ts := testServer(t)
+	post(t, ts, "/projects", url.Values{"name": {"Nightlight"}, "key": {"NL"}, "color": {"#E9B83A"}})
+	post(t, ts, "/projects", url.Values{"name": {"hearth"}, "key": {"HR"}, "color": {"#F0896A"}})
+	post(t, ts, "/tasks", url.Values{"title": {"share link"}, "project": {"NL"}})
+	post(t, ts, "/tasks", url.Values{"title": {"log tailing"}, "project": {"HR"}})
+	post(t, ts, "/t/HR-1/status", url.Values{"status": {"done"}})
+	body := "Needs [HR-1] first, not [HR-9].\n\nIn code: `[HR-1]`. A tag: #bug <script>alert(1)</script>"
+	post(t, ts, "/t/NL-1/edit", url.Values{"title": {"share link"}, "body": {body}})
+
+	for _, path := range []string{"/p/NL/1", "/p/NL/board/1"} {
+		_, page := get(t, ts, path)
+		wantContains(t, page, `Needs <a href="/p/HR/1" class="chip"><svg`, `aria-label="Done"`, `</svg>HR-1</a> first`,
+			`<span class="chip chip-missing" title="No task has this ID">HR-9</span>`, `<code>[HR-1]</code>`, "A tag: #bug")
+		if strings.Contains(page, "<script>alert") {
+			t.Errorf("%s: raw HTML in a description is not left out", path)
+		}
+	}
+	// Edit mode has the Markdown as it is.
+	_, page := get(t, ts, "/p/NL/1?edit=1")
+	wantContains(t, page, "Needs [HR-1] first")
+}

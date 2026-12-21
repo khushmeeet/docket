@@ -29,6 +29,6 @@
 <span><kbd class="kbd">v</kbd> next view</span>
 </div>
 </div>
-{{with $d.Panel}}{{template "task-panel" dict "T" . "Edit" $d.Edit "URI" $.URI "Base" (printf "/p/%s/board" .ProjectKey) "Done" $d.AllDone "Projects" $.Projects}}{{end}}
+{{with $d.Panel}}{{template "task-panel" dict "T" . "Edit" $d.Edit "URI" $.URI "Base" (printf "/p/%s/board" .ProjectKey) "Done" $d.AllDone "Projects" $.Projects "Desc" $d.Desc}}{{end}}
 </main>
 {{end}}

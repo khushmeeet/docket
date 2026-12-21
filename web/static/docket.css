@@ -1229,7 +1229,8 @@ body.is-resizing {
 .notes pre {
   overflow-x: auto;
 }
-.notes .text .chip {
+.notes .text .chip,
+.md .chip {
   display: inline-flex;
   margin-inline: 2px;
   vertical-align: 1px;

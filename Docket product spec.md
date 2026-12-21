@@ -179,7 +179,7 @@ The task panel opens at the right of the project list. It has a fixed width of a
 
 - The top line shows the task ID and a Close button.
 - Under it are the title, a Status button, a Type button, and a Project button. The Project button moves the task to a different project. The panel then shows the task in that project.
-- The description is under the buttons. It uses Markdown. It has a maximum of 50,000 characters.
+- The description is under the buttons. It uses Markdown. It has a maximum of 50,000 characters. A task ID in square brackets, for example \[NL-11\], shows as a chip, as in the notes. A click on the chip opens the task.
 - The checklist is under the description. A click on a box marks the step as done. The task row shows the progress, for example “2 of 4”.
 - The e key starts edit mode for the title, the description, and the checklist. In edit mode, Enter at the end of a step adds a step below it. Backspace in an empty step removes the step. Esc ends edit mode.
 - The bottom line stays at the bottom of the panel. It shows the keyboard shortcuts and the Archive button.

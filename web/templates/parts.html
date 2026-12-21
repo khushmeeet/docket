@@ -54,7 +54,7 @@
 
 {{/* The task panel, at the right of the project list or the board. dict: T the task, Edit for edit mode,
      URI this page, Base the screen without the task (/p/KEY or /p/KEY/board), Done when that screen shows all done tasks.
-     Projects are the projects that the task can move to.
+     Desc the formatted description, Projects the projects that the task can move to.
      Close, Cancel and Archive go back to Base, and every link keeps ?done=1. */}}
 {{define "task-panel"}}{{$t := .T}}
 <div class="panel-resize" role="separator" aria-orientation="vertical" aria-label="Task panel width" title="Drag to change the width. Double-click for the usual width." tabindex="0" data-panel-resize></div>
@@ -85,7 +85,7 @@
 {{template "type-menu" dict "T" $t "URI" $.URI}}
 {{template "project-menu" dict "T" $t "URI" $.URI "Projects" $.Projects}}
 </div>
-{{if $t.Body}}<div class="panel-desc md">{{markdown $t.Body}}</div>{{else}}<p class="panel-desc muted">No description. Press <kbd class="kbd">e</kbd> to add one.</p>{{end}}
+{{if $t.Body}}<div class="panel-desc md">{{.Desc}}</div>{{else}}<p class="panel-desc muted">No description. Press <kbd class="kbd">e</kbd> to add one.</p>{{end}}
 {{if $t.Checklist}}
 <div class="checklist">
 {{range $t.Checklist}}<label class="checkbox"><input type="checkbox" data-check="{{.ID}}"{{if .Done}} checked{{end}}>{{.Text}}</label>{{end}}

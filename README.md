@@ -23,6 +23,9 @@ adds the Notes page at `/p/KEY/notes`: one Markdown page for each project, where
   since, in another tab for example, Docket refuses it rather than overwrite them.
 - A new project opens on its Notes page.
 
+A task ID in square brackets, for example `[NL-11]`, also shows as a chip in a task's
+description.
+
 ## Move a task to a different project
 
 `p`, or the Project button in the task panel, moves a task. It gets the next number of

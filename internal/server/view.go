@@ -1,7 +1,6 @@
 package server
 
 import (
-	"bytes"
 	"fmt"
 	"html/template"
 	"net/url"
@@ -9,28 +8,7 @@ import (
 	"time"
 
 	"github.com/khushmeeet/docket/internal/store"
-	"github.com/yuin/goldmark/v2/extension"
-	"github.com/yuin/goldmark/v2/parser"
-	"github.com/yuin/goldmark/v2/renderer/html"
 )
-
-// Markdown renders task descriptions. Raw HTML and dangerous links are left out,
-// which is goldmark's default.
-var (
-	mdParser   = parser.New(parser.WithExtensions(extension.NewGFMParser()))
-	mdRenderer = html.New(html.WithExtensions(extension.NewGFMHTMLRenderer()))
-)
-
-func markdown(src string) template.HTML {
-	if src == "" {
-		return ""
-	}
-	var buf bytes.Buffer
-	if err := mdRenderer.Render(&buf, []byte(src), mdParser.Parse([]byte(src))); err != nil {
-		return template.HTML("<p>" + template.HTMLEscapeString(src) + "</p>")
-	}
-	return template.HTML(buf.String()) //nolint:gosec // goldmark escapes raw HTML in safe mode
-}
 
 // Status icons and project dots use fixed colors that read in both themes.
 var statusPaths = map[store.Status]string{
@@ -86,7 +64,6 @@ var funcs = template.FuncMap{
 	"searchIcon":  func() template.HTML { return searchIconHTML },
 	"viewIcon":    func() template.HTML { return viewIconHTML },
 	"archiveIcon": func() template.HTML { return archiveIconHTML },
-	"markdown":    markdown,
 	"searchURL":   searchURL,
 	"lower":       strings.ToLower,
 	// taskHref is the address of a task, from its ID: the project list with the task open.

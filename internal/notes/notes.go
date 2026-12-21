@@ -125,6 +125,15 @@ var mdParser = parser.New(
 // Parse reads the Markdown of a Notes page.
 func Parse(src []byte) ast.Node { return mdParser.Parse(src) }
 
+var descParser = parser.New(
+	parser.WithExtensions(extension.NewGFMParser()),
+	parser.WithInlineParsers(util.Prioritized[parser.InlineParser](refParser{}, 100)),
+)
+
+// ParseDescription reads the Markdown of a task description. Task IDs work as in the
+// notes; a type tag such as #bug is plain text, because a description makes no tasks.
+func ParseDescription(src []byte) ast.Node { return descParser.Parse(src) }
+
 // Line is a line of the notes that can become a task: a paragraph, or the text of a
 // list item. A long paragraph covers several lines of the source.
 type Line struct {
@@ -172,7 +181,7 @@ func Lines(root ast.Node, src []byte) []Line {
 	return lines
 }
 
-// Refs gives the task IDs in the notes, each once.
+// Refs gives the task IDs in the notes or a description, each once.
 func Refs(root ast.Node) []string {
 	seen := map[string]bool{}
 	var refs []string
