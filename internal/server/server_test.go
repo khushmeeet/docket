@@ -109,6 +109,9 @@ func TestFirstRun(t *testing.T) {
 	}
 	_, body = get(t, ts, "/inbox")
 	wantContains(t, body, `class="sidebar"`)
+	// Without JavaScript the button is a link that opens the New project dialog on the intro.
+	_, body = get(t, ts, "/?dialog=new-project")
+	wantContains(t, body, "Welcome to Docket", `<dialog id="new-project" class="dialog" aria-labelledby="np-head" open>`)
 	_, body = get(t, ts, "/?dialog=new-task")
 	wantContains(t, body, "Make a project first")
 }
@@ -163,7 +166,10 @@ func TestProjectsAndTasks(t *testing.T) {
 	wantRedirect(t, code, loc, "/p/NL/1")
 	post(t, ts, "/t/NL-1/flag", url.Values{"flagged": {"true"}, "back": {"/"}})
 	_, body = get(t, ts, "/")
-	wantContains(t, body, `<h2 class="leader">Doing <small>1</small></h2>`, `aria-label="Flagged"`, "Nightlight")
+	wantContains(t, body, `<h2 class="leader">Doing <small>1</small></h2>`, `aria-label="Flagged"`, "Nightlight", `class="sidebar"`)
+	if strings.Contains(body, "Welcome to Docket") {
+		t.Error("Now shows the intro after a project exists")
+	}
 
 	code, _ = post(t, ts, "/t/NL-1/edit", url.Values{
 		"title": {"Shareable no-signup link"}, "body": {"Guests **join** from a link. <script>alert(1)</script>"},
@@ -210,7 +216,12 @@ func TestEditAndArchiveProject(t *testing.T) {
 	wantRedirect(t, code, loc, "/archive")
 	_, body = get(t, ts, "/archive")
 	wantContains(t, body, "Docket app", "1 task")
+	// With only an archived project, Now shows the small empty state and the sidebar, not the intro.
 	_, body = get(t, ts, "/")
+	wantContains(t, body, "Start with a project", `class="sidebar"`)
+	if strings.Contains(body, "Welcome to Docket") {
+		t.Error("Now shows the intro when an archived project exists")
+	}
 	if strings.Contains(body, `href="/p/DKA" class="side-link"`) {
 		t.Error("an archived project is in the sidebar")
 	}
