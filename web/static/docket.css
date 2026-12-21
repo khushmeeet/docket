@@ -78,6 +78,18 @@ mark {
   background-color: var(--bv-color-surface-alt);
   border-inline-end: 1px solid var(--bv-color-border);
 }
+/* When the sidebar is beside the content (220px + 560px), it stays in the window while
+   the content scrolls, and scrolls on its own only when its projects do not fit. */
+@media (min-width: 800px) {
+  .sidebar {
+    position: sticky;
+    inset-block-start: 0;
+    align-self: flex-start;
+    height: 100vh;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+}
 .sidebar-brand {
   align-self: flex-start;
   display: inline-flex;
