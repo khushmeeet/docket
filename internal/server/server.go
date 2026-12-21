@@ -203,6 +203,7 @@ type page struct {
 	URI   string // the current path and query, which forms send back as "back"
 	Nav   string // now, inbox, archive, search, or a project key
 	Made  string // the ID of a task that the user just made, for the note at the foot of the page
+	Intro bool   // the first run: no projects at all, so Now shows the intro without the sidebar
 
 	Projects     []store.Project // the sidebar
 	AllProjects  []store.Project // also the archived ones, for Go to in the command palette

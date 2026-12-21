@@ -11,7 +11,7 @@
 </head>
 <body>
 <div class="app">
-{{template "sidebar" .}}
+{{if not .Intro}}{{template "sidebar" .}}{{end}}
 {{template "main" .}}
 </div>
 {{template "new-task-dialog" .}}

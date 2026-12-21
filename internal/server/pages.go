@@ -30,6 +30,7 @@ func (s *Server) nowPage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	p.Data = nowData{Doing: doing, Flagged: flagged}
+	p.Intro = len(p.AllProjects) == 0
 	s.render(w, http.StatusOK, "now", p)
 }
 
