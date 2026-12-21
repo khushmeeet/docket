@@ -262,6 +262,13 @@ h2.leader::after {
   padding: 0 8px;
   color: var(--bv-color-text);
   text-decoration: none;
+  /* The browser skips the rows that are off the screen, so a list of thousands stays
+     fast. This needs rows of one height, or the page jumps when it is swapped: so not
+     on search results, where some rows have a snippet, and not on the board's cards. */
+  content-visibility: auto;
+}
+[data-search-results] .task-row {
+  content-visibility: visible;
 }
 @media (hover: hover) {
   .task-row:hover {
@@ -288,7 +295,9 @@ h2.leader::after {
 }
 .task-id {
   flex: none;
-  width: 46px;
+  /* Room for NL-2353. A longer ID makes its own row wider, and never wraps. */
+  min-width: 7ch;
+  white-space: nowrap;
   font: 0.75rem var(--bv-font-mono);
   color: var(--bv-color-muted);
 }
@@ -539,7 +548,6 @@ dialog::backdrop {
 }
 .panel-top .task-id {
   flex: 1;
-  width: auto;
 }
 .panel-title {
   margin: 0;
@@ -663,9 +671,6 @@ dialog::backdrop {
 }
 .card.is-dragging {
   opacity: 0.45;
-}
-.card .task-id {
-  width: auto;
 }
 .card-title {
   line-height: 1.35;
@@ -848,9 +853,6 @@ dialog::backdrop {
 .opt > svg:first-child {
   flex: none;
   inline-size: 14px;
-}
-.opt .task-id {
-  min-width: 40px;
 }
 
 /* In the app the palette is a <dialog> opened with showModal(), near the top of the window. */
