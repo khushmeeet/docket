@@ -30,6 +30,7 @@ type command struct {
 	setup func(fs *flag.FlagSet) func(a *app, args []string) error
 
 	replaces bool // it needs replaceText
+	local    bool // it uses no server
 }
 
 func (c *command) off() bool { return c.replaces && !replaceText }
@@ -82,6 +83,9 @@ func init() { // not a plain value, because the help commands read the list
 		{name: "notes task", args: "LINE... --version N", short: "Make tasks from lines of the notes; \"dk notes -n\" gives the numbers", setup: notesTask,
 			long: "The line becomes the title, and a tag such as #bug sets the type. The task ID goes at the end of the line."},
 		{name: "export", short: "Print all of Docket's data as JSON", setup: noFlags(export)},
+		{name: "config", short: "Show the server that dk uses, and where that is set", setup: noFlags(showConfig), local: true},
+		{name: "config server", args: "ADDRESS", short: "Save the address of the server, for all later commands", setup: noFlags(configServer), local: true,
+			long: "--server and DOCKET_URL go before the saved address."},
 	}
 }
 

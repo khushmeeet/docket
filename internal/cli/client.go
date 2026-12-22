@@ -80,7 +80,7 @@ func (c *client) send(ctx context.Context, method, path string, in any) (*http.R
 	}
 	res, err := c.http.Do(req)
 	if err != nil {
-		return nil, fmt.Errorf("cannot reach Docket: %w\nIs the server running at %s? Set DOCKET_URL or --server to its address", err, c.base)
+		return nil, fmt.Errorf("cannot reach Docket: %w\nIs the server running at %s? Set its address with \"dk config server ADDRESS\", DOCKET_URL or --server", err, c.base)
 	}
 	isJSON := strings.HasPrefix(res.Header.Get("Content-Type"), "application/json")
 	if res.StatusCode == http.StatusOK && isJSON {

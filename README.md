@@ -112,13 +112,18 @@ Claude Code. It talks to a running Docket server over HTTP, so it needs no datab
 
 ```sh
 go install ./cmd/dk
-export DOCKET_URL=http://127.0.0.1:8080
+dk config server http://docket-tasks.flycast   # only if it is not http://127.0.0.1:8080
 dk help
 ```
 
+`dk config server` saves the address in `~/.config/docket/config.json` (or in
+`$XDG_CONFIG_HOME/docket`), so you do it once. `dk config` shows the server that `dk` uses
+and where that is set. For a different server, `--server` goes first, then `DOCKET_URL`,
+then the saved address.
+
 | Environment | Use | Default |
 | --- | --- | --- |
-| `DOCKET_URL` | The address of the server | `http://127.0.0.1:8080` |
+| `DOCKET_URL` | The address of the server | the saved address, or `http://127.0.0.1:8080` |
 | `DOCKET_PROJECT` | The project key when a command has no `-p` | none |
 
 ```sh

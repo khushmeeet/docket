@@ -23,8 +23,6 @@ const (
 	exitConflict = 5
 )
 
-const defaultServer = "http://127.0.0.1:8080"
-
 // Env is what the command uses of its process.
 type Env struct {
 	Stdin          io.Reader
@@ -37,7 +35,7 @@ type app struct {
 	Env
 	ctx    context.Context
 	api    *client
-	server string
+	server *string // from --server; findServer gives the one to use
 	json   bool
 }
 
@@ -50,10 +48,7 @@ func usagef(format string, args ...any) error { return &usageError{fmt.Sprintf(f
 
 // Run runs the command line args and gives the exit code.
 func Run(ctx context.Context, args []string, env Env) int {
-	a := &app{Env: env, ctx: ctx, server: env.Getenv("DOCKET_URL")}
-	if a.server == "" {
-		a.server = defaultServer
-	}
+	a := &app{Env: env, ctx: ctx}
 	cmd, err := a.run(args)
 	if err == nil {
 		return exitOK
@@ -84,7 +79,8 @@ func Run(ctx context.Context, args []string, env Env) int {
 
 func (a *app) globalFlags(fs *flag.FlagSet) {
 	fs.BoolVar(&a.json, "json", a.json, "print JSON")
-	fs.StringVar(&a.server, "server", a.server, "`address` of the Docket server (default: DOCKET_URL, or "+defaultServer+")")
+	fs.Func("server", "`ADDRESS` of the Docket server (default: DOCKET_URL, then dk config, then "+defaultServer+")",
+		func(s string) error { a.server = &s; return nil })
 }
 
 func newFlagSet() *flag.FlagSet {
@@ -128,8 +124,14 @@ func (a *app) run(args []string) (*command, error) {
 	if err != nil {
 		return cmd, usagef("%s", err)
 	}
-	if a.api, err = newClient(a.server); err != nil {
-		return cmd, err
+	if !cmd.local {
+		server, _, err := a.findServer()
+		if err != nil {
+			return cmd, err
+		}
+		if a.api, err = newClient(server); err != nil {
+			return cmd, err
+		}
 	}
 	return cmd, do(a, pos)
 }
