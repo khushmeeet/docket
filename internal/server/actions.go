@@ -277,11 +277,15 @@ func (s *Server) taskAction(w http.ResponseWriter, r *http.Request) {
 			id, _ := strconv.ParseInt(ids[i], 10, 64)
 			steps[i] = store.Step{ID: id, Text: texts[i]}
 		}
-		err = s.store.UpdateTask(ctx, task.ID, r.FormValue("title"), r.FormValue("body"), steps)
+		err = s.store.UpdateTask(ctx, task.ID, r.FormValue("version"), r.FormValue("title"), r.FormValue("body"), steps)
 		var v *store.ValidationError
 		if errors.As(err, &v) {
 			// Stay in edit mode. The browser keeps the typed text when JavaScript sends the form.
 			http.Error(w, v.Msg, http.StatusUnprocessableEntity)
+			return
+		}
+		if errors.Is(err, store.ErrTaskChanged) {
+			http.Error(w, err.Error(), http.StatusConflict)
 			return
 		}
 	default:

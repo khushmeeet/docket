@@ -61,18 +61,19 @@
 {{if .Edit}}
 <form method="post" action="/t/{{$t.Ref}}/edit" class="task-panel" aria-label="Edit task {{$t.Ref}}" data-panel data-edit data-task="{{$t.Ref}}">
 <input type="hidden" name="back" value="{{.Base}}/{{$t.Seq}}{{if .Done}}?done=1{{end}}">
+<input type="hidden" name="version" value="{{$t.EditVersion}}">
 <div class="panel-top"><span class="task-id">{{$t.Ref}} · editing</span></div>
 <label for="ed-title" class="visually-hidden">Title</label>
 <input id="ed-title" name="title" type="text" class="input-block" required maxlength="200" value="{{$t.Title}}" data-autofocus>
 <label for="ed-body" class="visually-hidden">Description, in Markdown</label>
 <textarea id="ed-body" name="body" rows="8" class="input-block" placeholder="Description, in Markdown">{{$t.Body}}</textarea>
-<div class="checklist-edit" data-steps>
+<div class="checklist-edit" data-steps="{{len $t.Checklist}}">
 {{range $t.Checklist}}<div class="step"><input type="hidden" name="step_id" value="{{.ID}}"><input type="text" name="step_text" class="input-block" aria-label="Checklist step" value="{{.Text}}" data-step></div>{{end}}
 <div class="step"><input type="hidden" name="step_id" value="0"><input type="text" name="step_text" class="input-block" aria-label="New checklist step" placeholder="Add a step" data-step></div>
 </div>
 <div class="panel-foot">
 <span><kbd class="kbd">↵</kbd> new step <kbd class="kbd">esc</kbd> save</span>
-<a href="{{.Base}}/{{$t.Seq}}{{if .Done}}?done=1{{end}}" class="btn btn-small">Cancel</a>
+<a href="{{.Base}}/{{$t.Seq}}{{if .Done}}?done=1{{end}}" class="btn btn-small" data-cancel>Cancel</a>
 <button type="submit" class="btn btn-small btn-primary">Save</button>
 </div>
 </form>

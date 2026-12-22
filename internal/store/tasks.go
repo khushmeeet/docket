@@ -2,7 +2,10 @@ package store
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
+	"fmt"
 	"strings"
 	"unicode/utf8"
 
@@ -105,6 +108,8 @@ func (s *Store) ArchivedTasks(ctx context.Context) ([]Task, error) {
 	return s.tasks(ctx, `t.archived_at IS NOT NULL AND p.archived_at IS NULL ORDER BY t.archived_at DESC, t.id DESC`)
 }
 
+const checklistSelect = `SELECT id, text, done FROM checklist_items WHERE task_id = $1 ORDER BY position, id`
+
 // GetTask finds a task by its ID, for example NL-14, with its body and checklist.
 func (s *Store) GetTask(ctx context.Context, ref string) (Task, error) {
 	key, seq, ok := ParseRef(ref)
@@ -122,7 +127,7 @@ func (s *Store) GetTask(ctx context.Context, ref string) (Task, error) {
 	if err := s.pool.QueryRow(ctx, `SELECT body FROM tasks WHERE id = $1`, t.ID).Scan(&t.Body); err != nil {
 		return t, err
 	}
-	rows, _ = s.pool.Query(ctx, `SELECT id, text, done FROM checklist_items WHERE task_id = $1 ORDER BY position, id`, t.ID)
+	rows, _ = s.pool.Query(ctx, checklistSelect, t.ID)
 	t.Checklist, err = pgx.CollectRows(rows, pgx.RowToStructByPos[ChecklistItem])
 	return t, err
 }
@@ -261,9 +266,49 @@ type Step struct {
 	Text string
 }
 
+// ErrTaskChanged means that the title, the description or the steps of a task changed
+// after the edit form that sent a change loaded.
+var ErrTaskChanged = errors.New("This task changed after you opened it to edit, so your changes are not saved.")
+
+// EditVersion names the parts of a task that the edit form holds: the title, the
+// description, and the steps. The form sends it back, so that it does not overwrite a
+// newer change, for example one by a coding agent. The status, the type, the flag and
+// the done steps are not in it, because saving the form keeps them. The task must come
+// from GetTask, which reads all of these parts.
+func (t Task) EditVersion() string {
+	h := sha256.New()
+	fmt.Fprintf(h, "%q %q", t.Title, t.Body)
+	for _, c := range t.Checklist {
+		fmt.Fprintf(h, " %d %q", c.ID, c.Text)
+	}
+	return hex.EncodeToString(h.Sum(nil)[:16])
+}
+
+// checkEditVersion locks the task and gives ErrTaskChanged if version is not its version now.
+func checkEditVersion(ctx context.Context, tx pgx.Tx, taskID int64, version string) error {
+	var t Task
+	err := tx.QueryRow(ctx, `SELECT title, body FROM tasks WHERE id = $1 FOR UPDATE`, taskID).Scan(&t.Title, &t.Body)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return ErrNotFound
+	}
+	if err != nil {
+		return err
+	}
+	rows, _ := tx.Query(ctx, checklistSelect, taskID)
+	if t.Checklist, err = pgx.CollectRows(rows, pgx.RowToStructByPos[ChecklistItem]); err != nil {
+		return err
+	}
+	if t.EditVersion() != version {
+		return ErrTaskChanged
+	}
+	return nil
+}
+
 // UpdateTask saves the edit form: the title, the description, and the checklist.
 // Steps keep their done state; empty steps are dropped; missing steps are removed.
-func (s *Store) UpdateTask(ctx context.Context, taskID int64, title, body string, steps []Step) error {
+// version is the EditVersion of the task that the form showed; if the task changed after
+// it, UpdateTask changes nothing and gives ErrTaskChanged.
+func (s *Store) UpdateTask(ctx context.Context, taskID int64, version, title, body string, steps []Step) error {
 	title, err := checkTitle(title)
 	if err != nil {
 		return err
@@ -273,12 +318,11 @@ func (s *Store) UpdateTask(ctx context.Context, taskID int64, title, body string
 		return invalid("body", "A description has %d characters or fewer.", maxBodyLen)
 	}
 	return pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
-		tag, err := tx.Exec(ctx, `UPDATE tasks SET title = $2, body = $3, updated_at = now() WHERE id = $1`, taskID, title, body)
-		if err != nil {
+		if err := checkEditVersion(ctx, tx, taskID, version); err != nil {
 			return err
 		}
-		if tag.RowsAffected() == 0 {
-			return ErrNotFound
+		if _, err := tx.Exec(ctx, `UPDATE tasks SET title = $2, body = $3, updated_at = now() WHERE id = $1`, taskID, title, body); err != nil {
+			return err
 		}
 		// Not nil: pgx sends a nil slice as NULL, and NOT (id = ANY(NULL)) matches no row.
 		keep := []int64{}

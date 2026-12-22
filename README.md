@@ -26,6 +26,13 @@ adds the Notes page at `/p/KEY/notes`: one Markdown page for each project, where
 A task ID in square brackets, for example `[NL-11]`, also shows as a chip in a task's
 description.
 
+## Edit a task
+
+The edit form carries the version of the title, the description and the steps that it
+showed. If one of them changed since, for example through `dk`, Docket refuses the save
+and the typed text stays on the page. A change of the status, the type, the flag or a
+done step does not stop a save. `Esc` with nothing changed only closes the form.
+
 ## Move a task to a different project
 
 `p`, or the Project button in the task panel, moves a task. It gets the next number of

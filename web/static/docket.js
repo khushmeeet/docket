@@ -68,8 +68,8 @@
       await load(location.href, { push: false });
       return toast('That is gone, perhaps changed in another tab. The page now shows the latest.');
     }
-    // The notes changed after this page loaded. In edit mode the typed text stays, so the
-    // user can copy it; otherwise the page shows the latest notes.
+    // The notes, or the task in edit mode, changed after this page loaded. In edit mode the typed text stays, so the
+    // user can copy it; otherwise the page shows the latest.
     if (res.status === 409 && method !== 'GET') {
       const text = (await res.text()).trim();
       if ($('[data-edit]')) {
@@ -509,6 +509,13 @@
     step.innerHTML = '<input type="hidden" name="step_id" value="0"><input type="text" name="step_text" class="input-block" aria-label="Checklist step" data-step>';
     after.after(step);
     return $('[data-step]', step);
+  }
+
+  // taskEdited tells whether the user changed anything in the edit form of a task.
+  function taskEdited(form) {
+    const kept = $$('[name="step_id"]', form).filter((i) => i.value !== '0').length;
+    return kept !== Number($('[data-steps]', form).dataset.steps) ||
+      $$('input, textarea', form).some((el) => el.value !== el.defaultValue);
   }
 
   function editKey(e, form) {
@@ -1526,6 +1533,13 @@
     e.preventDefault();
     if (form.matches('[data-notes-edit]') && !submitter?.hasAttribute('formaction')) {
       saveNotes(form, submitter);
+      return;
+    }
+    if (form.matches('[data-edit]:not([data-notes-edit])')) {
+      // With nothing to save, close the form: a save could only fail, if someone else changed the task.
+      if (!taskEdited(form)) visit($('[data-cancel]', form).href, { push: false });
+      // A second Esc must not send the form again after the first one saved it.
+      else visit(form.action, () => form.isConnected && { method: 'POST', body: new FormData(form), push: false });
       return;
     }
     const action = submitter?.hasAttribute('formaction') ? submitter.formAction : form.action;
