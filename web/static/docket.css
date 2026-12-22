@@ -219,7 +219,19 @@ mark {
 }
 .toolbar {
   padding-block-end: 8px;
-  border-block-end: 1px solid var(--bv-color-border);
+}
+
+/* ---------- Text fields ---------- */
+
+/* No blue ring on a text field: the cursor shows where the typing goes. The ring is
+   transparent, not none, so that high contrast modes still show it. A field with an
+   error keeps its red ring. */
+:is(input:is(:not([type]), [type="text"], [type="search"]), textarea):focus:not([aria-invalid="true"], .control-group.error *) {
+  outline-color: transparent;
+}
+/* The fields of forms: a stronger grey border shows which one has the cursor. */
+:is(.input-block, .key-field input):focus:not([aria-invalid="true"], .control-group.error *) {
+  border-color: var(--bv-color-muted);
 }
 
 /* ---------- Task lists ---------- */
@@ -240,9 +252,21 @@ h2.leader::after {
   border-block-end: 1px dotted var(--bv-color-border-strong);
 }
 
-/* Group labels are bevel's section h2, with its dotted leader to the count. */
+/* Group labels are bevel's section h2, with its dotted leader to the count. The labels
+   and the rows' icons start where the page title starts. */
+.tasks {
+  --count-width: 30px;
+}
 .tasks h2 {
-  margin: 28px 8px 6px;
+  margin: 28px 0 6px;
+}
+/* The count has one width up to four digits, with the gap before it in that width. So
+   the leader always ends at the same place, and the rows end there too. */
+.tasks h2.leader small {
+  min-width: var(--count-width);
+  margin-inline-start: -0.75rem;
+  font-variant-numeric: tabular-nums;
+  text-align: end;
 }
 .tasks h2:first-child {
   margin-block-start: 0;
@@ -253,13 +277,19 @@ h2.leader::after {
 .tasks + .tasks h2:first-child {
   margin-block-start: 28px;
 }
+/* On Now, Flagged takes the place of Doing when Doing does not show. */
+.toolbar + .tasks[hidden] + .tasks h2:first-child {
+  margin-block-start: 16px;
+}
 
 .task-row {
   display: flex;
   gap: 10px;
   align-items: center;
   min-height: 36px;
-  padding: 0 8px;
+  /* The background goes 8px past the text on both sides. */
+  margin-inline: -8px;
+  padding-inline: 8px calc(8px + var(--count-width));
   color: var(--bv-color-text);
   text-decoration: none;
   /* The browser skips the rows that are off the screen, so a list of thousands stays
@@ -313,17 +343,12 @@ h2.leader::after {
   flex: none;
 }
 .note-line-muted,
-.inbox-note,
 .more {
-  padding: 0 8px;
   font-size: 0.8125rem;
   color: var(--bv-color-muted);
 }
-.inbox-note {
-  margin: 12px 0 0;
-}
-.inbox-note a {
-  color: inherit;
+.note-line-muted {
+  padding: 0 8px;
 }
 .more {
   margin: 10px 0 0;
@@ -382,6 +407,11 @@ a.title {
 .restore {
   visibility: hidden;
 }
+/* It sits before the parts at the end of the row, so that its empty place does not
+   push them away from the end of the leader. */
+.task-row:has(.restore) > :is(.meta, .label, .when) {
+  order: 1;
+}
 .task-row:is(:hover, .is-selected, :focus-within) .restore {
   visibility: visible;
 }
@@ -397,14 +427,21 @@ a.title {
 
 /* ---------- Search ---------- */
 
+/* The icon is as high as the field. Its drawing has a 6px margin in it, which moves out
+   to the left and makes room for the gap, so the field starts one icon from the edge.
+   The filter and the results start at the same place. */
 .search-field {
   display: flex;
-  gap: 10px;
+  gap: 6px;
   align-items: center;
   margin-block-end: 12px;
 }
 .search-field > svg {
   flex: none;
+  width: 2.375rem;
+  height: 2.375rem;
+  margin-inline-start: -6px;
+  stroke-width: 1.7;
   color: var(--bv-color-muted);
 }
 .search-field input {
@@ -412,6 +449,9 @@ a.title {
   max-width: none;
   height: 2.375rem;
   font-size: 1rem;
+}
+.search-results {
+  margin-inline-start: 2.375rem;
 }
 .search-tools {
   display: flex;
@@ -518,7 +558,7 @@ dialog::backdrop {
   color: var(--bv-color-muted);
 }
 
-/* ---------- Project list with the task panel ---------- */
+/* ---------- A screen with the task panel ---------- */
 
 .split {
   flex: 999 1 560px;
@@ -974,8 +1014,8 @@ body.is-resizing {
   .panel-resize:focus-visible::after {
     background-color: var(--bv-color-primary);
   }
-  /* The board next to the panel keeps 400px too, as the list does, so the two stay side by side. */
-  .split > .board-pane {
+  /* Each screen next to the panel keeps 400px too, as the list does, so the two stay side by side. */
+  .split > .main {
     flex-basis: 400px;
   }
   .task-panel {

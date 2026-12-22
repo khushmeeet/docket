@@ -364,6 +364,35 @@ func TestInboxGroupsByProject(t *testing.T) {
 	wantContains(t, body, `<small>2</small></h2>`, "WA-1", "WA-2")
 }
 
+func TestNowHidesEmptyGroups(t *testing.T) {
+	ts := testServer(t)
+	post(t, ts, "/projects", url.Values{"name": {"Nightlight"}, "key": {"NL"}, "color": {"#E9B83A"}})
+	post(t, ts, "/tasks", url.Values{"project": {"NL"}, "title": {"one"}})
+	post(t, ts, "/tasks", url.Values{"project": {"NL"}, "title": {"two"}})
+	const doing, flagged = `data-group="doing" aria-label="Doing"`, `data-group="flagged" aria-label="Flagged"`
+	const none, empty = "Nothing is in Doing or flagged.", ` data-empty hidden>`
+	check := func(noDoing, noFlagged bool) {
+		t.Helper()
+		_, body := get(t, ts, "/")
+		if got := strings.Contains(body, doing+empty); got != noDoing {
+			t.Errorf("Doing is hidden: %t, want %t", got, noDoing)
+		}
+		if got := strings.Contains(body, flagged+empty); got != noFlagged {
+			t.Errorf("Flagged is hidden: %t, want %t", got, noFlagged)
+		}
+		if got := strings.Contains(body, none); got != (noDoing && noFlagged) {
+			t.Errorf("the page says that both are empty: %t", got)
+		}
+	}
+	check(true, true)
+	post(t, ts, "/t/NL-1/status", url.Values{"status": {"doing"}})
+	check(false, true)
+	post(t, ts, "/t/NL-2/flag", url.Values{"flagged": {"true"}})
+	check(false, false)
+	post(t, ts, "/t/NL-1/status", url.Values{"status": {"done"}})
+	check(true, false)
+}
+
 func TestBoard(t *testing.T) {
 	ts := testServer(t)
 	post(t, ts, "/projects", url.Values{"name": {"Nightlight"}, "key": {"NL"}, "color": {"#E9B83A"}})
@@ -420,6 +449,10 @@ func TestBoard(t *testing.T) {
 	wantRedirect(t, code, loc, "/p/NL/board")
 	_, body = get(t, ts, "/p/NL/board")
 	wantContains(t, body, `Inbox <small>0</small>`, `Doing <small>2</small>`)
+	// All four columns show, also the ones with no tasks.
+	post(t, ts, "/projects", url.Values{"name": {"Bare"}, "key": {"BR"}, "color": {"#F0896A"}})
+	_, bare := get(t, ts, "/p/BR/board")
+	wantContains(t, bare, `Inbox <small>0</small>`, `To do <small>0</small>`, `Doing <small>0</small>`, `Done <small>0</small>`)
 
 	// A card opens its task in the panel at the right of the board, and the board stays.
 	wantContains(t, body, `href="/p/NL/board/5" class="card"`)
@@ -515,7 +548,7 @@ func TestNotes(t *testing.T) {
 	code, loc = post(t, ts, "/p/NL/make-task", url.Values{"line": {"4"}, "version": {v}, "back": {"/p/NL/notes"}})
 	wantRedirect(t, code, loc, "/p/NL/notes")
 	_, body = get(t, ts, "/p/NL/notes")
-	wantContains(t, body, `data-ref="NL-1"`, `<a href="/p/NL/1" class="chip" data-open>`, `aria-label="Inbox"`, `<span class="text">Lobby does not update </span>`)
+	wantContains(t, body, `data-ref="NL-1"`, `<a href="/p/NL/notes?task=NL-1" class="chip" data-open>`, `aria-label="Inbox"`, `<span class="text">Lobby does not update </span>`)
 	_, list := get(t, ts, "/p/NL")
 	wantContains(t, list, "NL-1", "Lobby does not update", "Bug fix")
 
@@ -545,7 +578,7 @@ func TestNotes(t *testing.T) {
 	}
 	post(t, ts, "/p/NL/archive", url.Values{})
 	_, body = get(t, ts, "/p/NL/notes?edit=1")
-	wantContains(t, body, "Mobile app", `<a href="/p/NL/2" class="chip chip-archived" title="Archived" data-open>`, `aria-label="Inbox, archived"`)
+	wantContains(t, body, "Mobile app", `<a href="/p/NL/notes?task=NL-2" class="chip chip-archived" title="Archived" data-open>`, `aria-label="Inbox, archived"`)
 	if strings.Contains(body, "data-notes-edit") || strings.Contains(body, "data-make") || strings.Contains(body, "data-edit-link") {
 		t.Error("an archived project's notes can be changed")
 	}
@@ -736,6 +769,83 @@ func TestMoveTaskToProject(t *testing.T) {
 	}
 	if code, _ := editTask(t, ts, "HR-3", url.Values{"title": {"x"}, "body": {strings.Repeat("a", 50_001)}}); code != http.StatusUnprocessableEntity {
 		t.Errorf("a description over the limit gives %d, want 422", code)
+	}
+}
+
+// Now, Inbox, Search, Archive and Notes open a task on the same screen, at ?task=ID.
+func TestOpenTaskInPlace(t *testing.T) {
+	ts := testServer(t)
+	post(t, ts, "/projects", url.Values{"name": {"Nightlight"}, "key": {"NL"}, "color": {"#E9B83A"}})
+	post(t, ts, "/projects", url.Values{"name": {"hearth"}, "key": {"HR"}, "color": {"#F0896A"}})
+	for _, title := range []string{"share link", "guest chat", "old lobby"} {
+		post(t, ts, "/tasks", url.Values{"title": {title}, "project": {"NL"}})
+	}
+	editTask(t, ts, "NL-1", url.Values{"title": {"share link"}, "body": {"After [NL-2]."}})
+	post(t, ts, "/t/NL-2/status", url.Values{"status": {"doing"}})
+	post(t, ts, "/t/NL-3/archive", nil)
+	_, body := get(t, ts, "/p/NL/notes")
+	post(t, ts, "/p/NL/notes", url.Values{"body": {"- share it [NL-1]"}, "version": {notesVersion(t, body)}})
+
+	for _, c := range []struct{ screen, open, ref string }{
+		{"/", "/?task=NL-2", "NL-2"},
+		{"/inbox", "/inbox?task=NL-1", "NL-1"},
+		{"/search?q=share&status=open", "/search?q=share&status=open&task=NL-1", "NL-1"},
+		{"/archive", "/archive?task=NL-3", "NL-3"},
+		{"/p/NL/notes", "/p/NL/notes?task=NL-1", "NL-1"},
+	} {
+		esc := func(s string) string { return strings.ReplaceAll(s, "&", "&amp;") }
+		_, body := get(t, ts, c.screen)
+		wantContains(t, body, `href="`+esc(c.open)+`"`)
+		if strings.Contains(body, "data-panel ") {
+			t.Errorf("%s: a task is open", c.screen)
+		}
+		code, body := get(t, ts, c.open)
+		if code != http.StatusOK {
+			t.Fatalf("%s: %d", c.open, code)
+		}
+		path, query, _ := strings.Cut(c.open, "?")
+		wantContains(t, body, `data-panel data-task="`+c.ref+`"`, "<title>"+c.ref+" ",
+			`<a href="`+esc(c.screen)+`" class="btn btn-small" aria-label="Close task" data-close>`,
+			`<a href="`+esc(path+"?edit=1&"+query)+`" class="btn btn-small" data-edit-link>`,
+			// A change in the panel comes back to it.
+			`name="back" value="`+esc(c.open)+`"`)
+		if path != "/p/NL/notes" && !regexp.MustCompile(`class="task-row[^"]* is-selected[^>]* data-task="`+c.ref+`"`).MatchString(body) {
+			t.Errorf("%s: the row of the open task is not selected", c.open)
+		}
+		_, body = get(t, ts, path+"?edit=1&"+query)
+		wantContains(t, body, `action="/t/`+c.ref+`/edit"`, `<a href="`+esc(c.open)+`" class="btn btn-small" data-cancel>`)
+		if strings.Contains(body, "data-notes-edit") {
+			t.Errorf("%s: the notes are in edit mode too", c.open)
+		}
+	}
+
+	// Archive goes back to the screen, and a chip in the description opens in place too.
+	_, body = get(t, ts, "/inbox?task=nl-1")
+	wantContains(t, body, `name="back" value="/inbox"><button type="submit" class="btn btn-small">Archive`, `<a href="/inbox?task=NL-2" class="chip">`)
+	// The search box is off while a task is in edit mode, and only then.
+	if _, body = get(t, ts, "/search?q=share&task=NL-1&edit=1"); !strings.Contains(body, "data-search-input disabled>") {
+		t.Error("a new search can lose the text of a task in edit mode")
+	}
+	if _, body = get(t, ts, "/search?q=share&task=NL-1"); !strings.Contains(body, "data-search-input>") {
+		t.Error("the search box is off with a task open")
+	}
+
+	// A task that left the screen stays open, and a moved one opens with its new ID.
+	code, loc := post(t, ts, "/t/NL-1/status", url.Values{"status": {"todo"}, "back": {"/inbox?task=NL-1"}})
+	wantRedirect(t, code, loc, "/inbox?task=NL-1")
+	_, body = get(t, ts, loc)
+	wantContains(t, body, "The Inbox is empty.", `data-panel data-task="NL-1" data-status="todo"`)
+	if _, loc = post(t, ts, "/t/NL-1/project", url.Values{"project": {"HR"}, "back": {"/search?q=share&task=NL-1"}}); !strings.HasPrefix(loc, "/search?moved=HR-1&q=share&sig=") || !strings.HasSuffix(loc, "&task=HR-1") {
+		t.Errorf("a move with the task open in place goes to %q", loc)
+	}
+	_, body = get(t, ts, loc)
+	wantContains(t, body, `data-panel data-task="HR-1"`, `The task is now <a href="/search?q=share&amp;task=HR-1">HR-1</a>.`)
+
+	// An ID with no task opens nothing.
+	for _, ref := range []string{"NL-1", "NL-99", "x"} {
+		if code, body := get(t, ts, "/inbox?task="+ref); code != http.StatusOK || strings.Contains(body, "data-panel ") {
+			t.Errorf("/inbox?task=%s: %d, or a task is open", ref, code)
+		}
 	}
 }
 

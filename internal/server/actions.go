@@ -193,7 +193,7 @@ func (s *Server) createTask(w http.ResponseWriter, r *http.Request) {
 
 // movedTo gives the address to go back to after a task moved from the ID old to the ID
 // now. The page of the open task, on the list or the board, becomes the same page in
-// the new project; any other page stays.
+// the new project. A screen with the task open in place keeps it open; any other page stays.
 func movedTo(to, old, now string) string {
 	oldKey, oldSeq, _ := store.ParseRef(old)
 	key, seq, _ := store.ParseRef(now)
@@ -203,6 +203,11 @@ func movedTo(to, old, now string) string {
 			u.Path = fmt.Sprintf("/p/%s%s/%d", key, screen, seq)
 			return u.RequestURI()
 		}
+	}
+	if q := u.Query(); strings.EqualFold(q.Get("task"), old) {
+		q.Set("task", now)
+		u.RawQuery = q.Encode()
+		return u.RequestURI()
 	}
 	return to
 }

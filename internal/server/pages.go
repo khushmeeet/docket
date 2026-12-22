@@ -3,6 +3,7 @@ package server
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"html/template"
 	"net/http"
 	"strconv"
@@ -27,6 +28,9 @@ func (s *Server) nowPage(w http.ResponseWriter, r *http.Request) {
 	doing, flagged, err := s.store.Now(r.Context())
 	if err != nil {
 		s.serverError(w, r, err)
+		return
+	}
+	if !s.openInPlace(w, r, p) {
 		return
 	}
 	p.Data = nowData{Doing: doing, Flagged: flagged}
@@ -62,6 +66,9 @@ func (s *Server) inboxPage(w http.ResponseWriter, r *http.Request) {
 		}
 		groups[len(groups)-1].Tasks = append(groups[len(groups)-1].Tasks, t)
 	}
+	if !s.openInPlace(w, r, p) {
+		return
+	}
 	p.Data = groups
 	s.render(w, http.StatusOK, "inbox", p)
 }
@@ -95,6 +102,9 @@ func (s *Server) archivePage(w http.ResponseWriter, r *http.Request) {
 		}
 		months[len(months)-1].Tasks = append(months[len(months)-1].Tasks, t)
 	}
+	if !s.openInPlace(w, r, p) {
+		return
+	}
 	p.Data = archiveData{Projects: projects, Months: months}
 	s.render(w, http.StatusOK, "archive", p)
 }
@@ -108,10 +118,6 @@ type projectData struct {
 	Head     projectHeader
 	Groups   []statusGroup // Inbox, Doing, To do, and Done when ShowDone
 	ShowDone bool
-	Panel    *store.Task
-	Desc     template.HTML // the description of the open task, as formatted text
-	Edit     bool
-	Selected string // the task ID of the selected row
 }
 
 // projectHeader is the head of the project screens: the name, the counts, and the view switch.
@@ -153,49 +159,89 @@ func (s *Server) projectPageFor(w http.ResponseWriter, r *http.Request) (store.P
 	return project, p, true
 }
 
-// panelTask gives the task for the task panel of a project screen, from the task number
-// in the path, and puts its ID and title in the page title. It gives nil when the path
-// has no task number. It answers the request itself, and gives ok false, when the
-// project has no such task.
-func (s *Server) panelTask(w http.ResponseWriter, r *http.Request, project store.Project, p *page) (*store.Task, bool) {
+// taskPanel is the data of the task panel, which shows the open task at the right of a screen.
+type taskPanel struct {
+	Task     store.Task
+	Desc     template.HTML // the description, as formatted text
+	Edit     bool
+	Self     string // the address of the screen with the task open
+	Close    string // the address of the screen without the task
+	EditLink string // the address of the screen with the task open in edit mode
+}
+
+// openFromPath opens the task panel of a project screen, for the task number in the
+// path, if there is one. screen is the address of that screen without the task. It
+// answers the request itself, and gives false, when the project has no such task.
+func (s *Server) openFromPath(w http.ResponseWriter, r *http.Request, project store.Project, p *page, screen string) bool {
 	seq := r.PathValue("seq")
 	if seq == "" {
-		return nil, true
+		return true
 	}
 	n, err := strconv.Atoi(seq)
 	if err != nil {
 		s.notFound(w, r)
-		return nil, false
+		return false
 	}
 	t, err := s.store.GetTask(r.Context(), store.Task{ProjectKey: project.Key, Seq: n}.Ref())
 	if errors.Is(err, store.ErrNotFound) {
 		s.notFound(w, r)
-		return nil, false
+		return false
 	}
 	if err != nil {
 		s.serverError(w, r, err)
-		return nil, false
+		return false
 	}
-	p.Title = t.Ref() + " " + t.Title
-	return &t, true
+	self, done := fmt.Sprintf("%s/%d", screen, t.Seq), ""
+	if r.URL.Query().Get("done") == "1" {
+		done = "?done=1"
+	}
+	return s.openPanel(w, r, p, t, self+done, screen+done)
 }
 
-// description gives the description of a task as formatted text. It answers the request
-// itself, and gives ok false, when that fails.
-func (s *Server) description(w http.ResponseWriter, r *http.Request, t *store.Task) (template.HTML, bool) {
+// openInPlace opens the task panel of a screen that is not a list or board of one
+// project, for the task in ?task=ID, if there is one. An ID with no task opens nothing:
+// the task may have moved to a different project. It answers the request itself, and
+// gives false, when that fails.
+func (s *Server) openInPlace(w http.ResponseWriter, r *http.Request, p *page) bool {
+	p.InPlace = true
+	ref := r.URL.Query().Get("task")
+	if ref == "" {
+		return true
+	}
+	t, err := s.store.GetTask(r.Context(), ref)
+	if errors.Is(err, store.ErrNotFound) {
+		return true
+	}
+	if err != nil {
+		s.serverError(w, r, err)
+		return false
+	}
+	return s.openPanel(w, r, p, t, withTask(p.Screen, t.Ref()), p.Screen)
+}
+
+// openPanel puts a task in the task panel of a page, and its ID and title in the page
+// title. It answers the request itself, and gives false, when that fails.
+func (s *Server) openPanel(w http.ResponseWriter, r *http.Request, p *page, t store.Task, self, closed string) bool {
 	src := []byte(t.Body)
 	root := notes.ParseDescription(src)
 	refs, err := s.store.NoteRefs(r.Context(), notes.Refs(root))
 	if err != nil {
 		s.serverError(w, r, err)
-		return "", false
+		return false
 	}
-	out, err := renderDescription(src, root, refs)
+	desc, err := renderDescription(src, root, refs, p.TaskLink)
 	if err != nil {
 		s.serverError(w, r, err)
-		return "", false
+		return false
 	}
-	return out, true
+	path, query, more := strings.Cut(self, "?")
+	edit := path + "?edit=1"
+	if more {
+		edit += "&" + query
+	}
+	p.Title = t.Ref() + " " + t.Title
+	p.Panel = &taskPanel{Task: t, Desc: desc, Edit: r.URL.Query().Get("edit") == "1", Self: self, Close: closed, EditLink: edit}
+	return true
 }
 
 // projectPage is the project list. With a task number in the path, the task panel is open.
@@ -206,15 +252,8 @@ func (s *Server) projectPage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	d := projectData{Head: projectHeader{Project: project, View: "list"}, ShowDone: r.URL.Query().Get("done") == "1"}
-	if d.Panel, ok = s.panelTask(w, r, project, p); !ok {
+	if !s.openFromPath(w, r, project, p, "/p/"+project.Key) {
 		return
-	}
-	if d.Panel != nil {
-		d.Edit = r.URL.Query().Get("edit") == "1"
-		d.Selected = d.Panel.Ref()
-		if d.Desc, ok = s.description(w, r, d.Panel); !ok {
-			return
-		}
 	}
 
 	tasks, err := s.store.ProjectTasks(ctx, project.ID, d.ShowDone)
@@ -248,13 +287,9 @@ type boardColumn struct {
 }
 
 type boardData struct {
-	Head     projectHeader
-	Columns  []boardColumn
-	AllDone  bool
-	Panel    *store.Task
-	Desc     template.HTML // the description of the open task, as formatted text
-	Edit     bool
-	Selected string // the task ID of the open task, whose card is selected
+	Head    projectHeader
+	Columns []boardColumn
+	AllDone bool
 }
 
 // boardPage shows the tasks of one project in four columns, one for each status.
@@ -268,15 +303,8 @@ func (s *Server) boardPage(w http.ResponseWriter, r *http.Request) {
 	}
 	p.Title = project.Name + " board"
 	d := boardData{Head: projectHeader{Project: project, View: "board"}, AllDone: r.URL.Query().Get("done") == "1"}
-	if d.Panel, ok = s.panelTask(w, r, project, p); !ok {
+	if !s.openFromPath(w, r, project, p, "/p/"+project.Key+"/board") {
 		return
-	}
-	if d.Panel != nil {
-		d.Edit = r.URL.Query().Get("edit") == "1"
-		d.Selected = d.Panel.Ref()
-		if d.Desc, ok = s.description(w, r, d.Panel); !ok {
-			return
-		}
 	}
 
 	open, err := s.store.ProjectTasks(ctx, project.ID, false)
@@ -321,7 +349,8 @@ type notesData struct {
 }
 
 // notesPage shows the Notes page of a project as formatted text, or with ?edit=1 its
-// Markdown in a text box. An archived project's notes can be read, not changed.
+// Markdown in a text box. An archived project's notes can be read, not changed. With
+// ?task=ID, the task panel is open next to the notes, and ?edit=1 is for that task.
 func (s *Server) notesPage(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	project, p, ok := s.projectPageFor(w, r)
@@ -338,7 +367,10 @@ func (s *Server) notesPage(w http.ResponseWriter, r *http.Request) {
 		Head: projectHeader{Project: project, View: "notes"},
 		Body: n.Body, Version: n.Version(), Editable: !project.Archived(),
 	}
-	d.Edit = d.Editable && r.URL.Query().Get("edit") == "1"
+	if !s.openInPlace(w, r, p) {
+		return
+	}
+	d.Edit = d.Editable && p.Panel == nil && r.URL.Query().Get("edit") == "1"
 	if d.Edit {
 		d.Rows = max(16, strings.Count(n.Body, "\n")+4)
 	} else if n.Body != "" {
@@ -349,7 +381,7 @@ func (s *Server) notesPage(w http.ResponseWriter, r *http.Request) {
 			s.serverError(w, r, err)
 			return
 		}
-		if d.HTML, err = renderNotes(src, root, refs, d.Editable); err != nil {
+		if d.HTML, err = renderNotes(src, root, refs, p.TaskLink, d.Editable); err != nil {
 			s.serverError(w, r, err)
 			return
 		}

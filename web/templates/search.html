@@ -1,13 +1,14 @@
 {{define "main"}}{{$d := .Data}}
-<main class="main">
+<main class="split">
+<div class="main">
 <form method="get" action="/search" class="search-field" role="search" data-search-form>
 {{searchIcon}}
 <label for="q" class="visually-hidden">Search tasks</label>
-<input id="q" name="q" type="search" autocomplete="off" spellcheck="false" value="{{$d.Q}}" placeholder="Search titles and descriptions" data-search-input>
+<input id="q" name="q" type="search" autocomplete="off" spellcheck="false" value="{{$d.Q}}" placeholder="Search titles and descriptions" data-search-input{{with .Panel}}{{if .Edit}} disabled{{end}}{{end}}>
 {{if $d.Status}}<input type="hidden" name="status" value="{{$d.Status}}">{{end}}
 {{if $d.Archived}}<input type="hidden" name="archived" value="1">{{end}}
-<kbd class="kbd">esc</kbd>
 </form>
+{{/* The box is off while a task is in edit mode: a new search closes the task and would lose its text. */}}
 {{/* docket.js replaces this part while the user types. */}}
 <div class="search-results" data-search-results>
 <div class="toolbar search-tools">
@@ -20,7 +21,7 @@
 {{range $d.Groups}}
 <section class="tasks" aria-label="{{.Label}}">
 <h2 class="leader">{{.Label}} <small>{{len .Rows}}</small></h2>
-{{range .Rows}}<a href="/p/{{.ProjectKey}}/{{.Seq}}" class="task-row{{if or .Archived .ProjectArchived}} is-archived{{end}}{{if eq .Status "done"}} is-done{{end}}" data-row data-task="{{.Ref}}" data-flagged="{{.Flagged}}" data-status="{{.Status}}" data-type="{{.Type}}">{{statusIcon .Status}}<span class="task-id">{{.Ref}}</span><span class="stack"><span class="title">{{.Marked}}</span>{{if .Snippet}}<span class="snippet">{{.Snippet}}</span>{{end}}</span>{{if .Flagged}}{{flagIcon}}{{end}}{{if or .Archived .ProjectArchived}}<span class="label">Archived</span>{{end}}<span class="label {{.Type.LabelClass}}">{{.Type.Label}}</span></a>
+{{range .Rows}}<a href="{{$.TaskLink .Ref}}" class="task-row{{if eq .Ref $.Sel}} is-selected{{end}}{{if or .Archived .ProjectArchived}} is-archived{{end}}{{if eq .Status "done"}} is-done{{end}}" data-row data-task="{{.Ref}}" data-flagged="{{.Flagged}}" data-status="{{.Status}}" data-type="{{.Type}}">{{statusIcon .Status}}<span class="task-id">{{.Ref}}</span><span class="stack"><span class="title">{{.Marked}}</span>{{if .Snippet}}<span class="snippet">{{.Snippet}}</span>{{end}}</span>{{if .Flagged}}{{flagIcon}}{{end}}{{if or .Archived .ProjectArchived}}<span class="label">Archived</span>{{end}}<span class="label {{.Type.LabelClass}}">{{.Type.Label}}</span></a>
 {{end}}
 </section>
 {{end}}
@@ -35,5 +36,7 @@
 <span><kbd class="kbd">↵</kbd> open</span>
 <span><kbd class="kbd">esc</kbd> back</span>
 </div>
+</div>
+{{template "task-panel" .}}
 </main>
 {{end}}

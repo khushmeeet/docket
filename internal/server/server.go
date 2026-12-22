@@ -200,12 +200,13 @@ func (s *Server) serveStatic(w http.ResponseWriter, r *http.Request) {
 
 // page is the data of every page: the sidebar and the dialogs, and Data for the page itself.
 type page struct {
-	Title string
-	URI   string // the current path and query, which forms send back as "back"
-	Nav   string // now, inbox, archive, search, or a project key
-	Made  string // the ID of a task that the user just made, for the note at the foot of the page
-	Moved string // the new ID of a task that the user just moved to a different project
-	Intro bool   // the first run: no projects at all, so Now shows the intro without the sidebar
+	Title  string
+	URI    string // the current path and query, which forms send back as "back"
+	Screen string // the same without an open task, a dialog or a note
+	Nav    string // now, inbox, archive, search, or a project key
+	Made   string // the ID of a task that the user just made, for the note at the foot of the page
+	Moved  string // the new ID of a task that the user just moved to a different project
+	Intro  bool   // the first run: no projects at all, so Now shows the intro without the sidebar
 
 	Projects     []store.Project // the sidebar
 	AllProjects  []store.Project // also the archived ones, for Go to in the command palette
@@ -225,7 +226,27 @@ type page struct {
 	EditProject  *store.Project // the project of the Edit project dialog
 	EditUsedKeys string
 
+	Panel   *taskPanel // the open task
+	InPlace bool       // this screen opens a task with ?task=ID, not on the project list
+
 	Data any
+}
+
+// Sel gives the ID of the open task, whose row or card is selected.
+func (p *page) Sel() string {
+	if p.Panel == nil {
+		return ""
+	}
+	return p.Panel.Task.Ref()
+}
+
+// TaskLink gives the address that opens a task from this page: on the same screen when
+// the screen can show it, or else on its project list.
+func (p *page) TaskLink(ref string) string {
+	if p.InPlace {
+		return withTask(p.Screen, ref)
+	}
+	return taskHref(ref)
 }
 
 func (s *Server) newPage(r *http.Request, title, nav string) (*page, error) {
@@ -240,7 +261,7 @@ func (s *Server) newPage(r *http.Request, title, nav string) (*page, error) {
 	}
 	q := r.URL.Query()
 	p := &page{
-		Title: title, URI: r.URL.RequestURI(), Nav: nav,
+		Title: title, URI: r.URL.RequestURI(), Screen: screenAddress(r.URL), Nav: nav,
 		InboxCount: inbox, NowCount: now, ArchiveCount: archive,
 		Dialog: q.Get("dialog"), Form: q,
 		Colors: store.Colors, AllProjects: all,

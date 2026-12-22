@@ -48,7 +48,8 @@
     const sel = selectedRow();
     const prev = {
       id: sel ? rowId(sel) : null,
-      index: sel ? rows().indexOf(sel) : -1,
+      index: sel ? rows().indexOf(sel) : gap,
+      task: panel()?.dataset.task ?? null,
       path: location.pathname,
       scroll: window.scrollY,
       // The board scrolls sideways on a narrow screen.
@@ -114,10 +115,13 @@
     }
     // On a narrow screen the task panel sits below the list, so a newly opened task scrolls into view.
     const opened = panel();
-    if (!samePage && opened && window.innerWidth < 960) opened.scrollIntoView({ block: 'start' });
+    const narrow = window.innerWidth < 960;
+    if (narrow && opened && (!sameScreen || opened.dataset.task !== prev.task)) opened.scrollIntoView({ block: 'start' });
     // Esc on the Search screen goes back to the screen that the user came from.
     if (location.pathname === '/search' && prev.path !== '/search') rememberSearchFrom(from);
     init(prev, samePage);
+    // After it closes, the page is shorter, so the row of the task scrolls into view.
+    if (narrow && sameScreen && prev.task && !opened) selectedRow()?.scrollIntoView({ block: 'nearest' });
     if (paletteText !== null && !$('dialog[open]')) openPalette(paletteText, '', paletteMode);
     return true;
   }
@@ -185,12 +189,16 @@
     applyFilter();
     reapplyMoves();
 
+    gap = -1;
     if (!selectedRow() && prev) {
       const list = rows();
+      const open = panel()?.dataset.task;
       // A task that moved to a different project has a new ID; it stays selected.
       const moved = $('[data-moved]')?.dataset.moved;
       const same = prev.id && (list.find((r) => rowId(r) === prev.id) || (moved && list.find((r) => rowId(r) === moved)));
       if (same) select(same, false);
+      // The open task left the list, for example out of Inbox: s, t, p and f stay with it.
+      else if (samePage && open && (!prev.id || prev.id === open)) gap = prev.index;
       else if (samePage && prev.index >= 0 && list.length) select(list[Math.min(prev.index, list.length - 1)], false);
     }
 
@@ -208,13 +216,14 @@
     // and also after a filter link, Show or Hide, or Back, which load the same screen.
     // Out of the box, the letters typed would run the shortcuts on the first result.
     // After a change to a result, the cursor stays out: the box would scroll the page to
-    // the top, and the next shortcut would go into it as text.
+    // the top, and the next shortcut would go into it as text. With a task open, it stays
+    // out too, so that the shortcuts change the task.
     const search = $('[data-search-input]');
-    if (search && !prev?.onResult && !$('dialog[open]')) {
-      search.focus();
+    if (search && !panel() && !prev?.onResult && !$('dialog[open]')) {
+      search.focus({ preventScroll: true });
       search.setSelectionRange(search.value.length, search.value.length);
     }
-    if (search && !selectedRow() && rows().length) select(rows()[0], false);
+    if (search && !panel() && !selectedRow() && rows().length) select(rows()[0], false);
 
     $$('[data-key-input]').forEach((input) => {
       input.dataset.edited = String(input.value !== '');
@@ -315,6 +324,16 @@
   const selectedRow = () => $('[data-row].is-selected');
   const rowId = (row) => row.dataset.task || row.dataset.project || row.dataset.line;
   const panel = () => $('[data-panel]');
+  // The place in the list of the open task's row, when the task left the list, or -1.
+  // From there, j and k go on to the next or the previous row.
+  let gap = -1;
+
+  // closeTask closes the task panel, and gives false when no task is open.
+  function closeTask() {
+    const close = $('[data-close]');
+    if (close) visit(close.href);
+    return Boolean(close);
+  }
 
   function select(row, scroll = true) {
     $$('[data-row].is-selected').forEach((r) => r.classList.remove('is-selected'));
@@ -326,8 +345,10 @@
     const list = rows();
     if (!list.length) return;
     const i = list.indexOf(selectedRow());
-    const next = i < 0 ? (step > 0 ? 0 : list.length - 1) : Math.max(0, Math.min(list.length - 1, i + step));
-    select(list[next]);
+    let next = i + step;
+    if (i < 0 && gap >= 0) next = step > 0 ? gap : gap - 1;
+    else if (i < 0) next = step > 0 ? 0 : list.length - 1;
+    select(list[Math.max(0, Math.min(list.length - 1, next))]);
   }
 
   function rowLink(row) {
@@ -814,6 +835,8 @@
     const old = $('[data-search-results]');
     if (n !== searchSeq || !fresh || !old) return false;
     old.replaceWith(fresh);
+    // A new search closes the open task, whose links are for the old one.
+    $$('[data-panel], [data-panel-resize]').forEach((el) => el.remove());
     searchStale = false;
     document.title = doc.title;
     history.replaceState(null, '', url);
@@ -864,7 +887,7 @@
         break;
       }
       case 'Escape':
-        searchBack();
+        if (!closeTask()) searchBack();
         break;
       default:
         return;
@@ -1403,11 +1426,13 @@
         break;
       }
       case 'e': {
-        const link = $('[data-edit-link]');
+        // An open task comes before the notes that it is open on.
+        const taskLink = $('[data-panel] [data-edit-link]');
+        const link = taskLink || $('[data-edit-link]');
         if (!link) return;
         // On the Notes page, the cursor goes to the end of the selected line.
         const line = selectedRow();
-        if (line?.matches('.note-line')) noteCaret = { line: Number(line.dataset.last) };
+        if (!taskLink && line?.matches('.note-line')) noteCaret = { line: Number(line.dataset.last) };
         visit(link.href);
         break;
       }
@@ -1446,13 +1471,9 @@
         break;
       }
       case 'Escape': {
-        if ($('[data-search-form]')) {
-          searchBack();
-          break;
-        }
-        const close = $('[data-close]');
-        if (!close) return;
-        visit(close.href);
+        if (closeTask()) break;
+        if (!$('[data-search-form]')) return;
+        searchBack();
         break;
       }
       default:
@@ -1465,7 +1486,7 @@
 
   function applyFilter() {
     $$('[data-filter]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.filter === nowFilter)));
-    $$('[data-group]').forEach((g) => { g.hidden = nowFilter !== 'all' && g.dataset.group !== nowFilter; });
+    $$('[data-group]').forEach((g) => { g.hidden = nowFilter === 'all' ? 'empty' in g.dataset : g.dataset.group !== nowFilter; });
     const sel = selectedRow();
     if (sel && sel.offsetParent === null) sel.classList.remove('is-selected');
   }
