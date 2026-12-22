@@ -33,5 +33,6 @@ go.work.sum
 # .idea/
 # .vscode/
 
-# The binary that `go build ./cmd/docket` makes
+# The binaries that `go build ./cmd/docket` and `go build ./cmd/dk` make
 /docket
+/dk

@@ -129,6 +129,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /p/{key}/{action}", s.projectAction)
 	mux.HandleFunc("POST /tasks", s.createTask)
 	mux.HandleFunc("POST /t/{ref}/{action}", s.taskAction)
+	s.apiRoutes(mux)
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) { s.notFound(w, r) })
 
 	return s.logRequests(s.checkHost(securityHeaders(compress(http.NewCrossOriginProtection().Handler(mux)))))

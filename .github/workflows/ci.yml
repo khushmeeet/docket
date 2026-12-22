@@ -55,7 +55,7 @@ jobs:
       - name: Check docket.js syntax
         run: node --check web/static/docket.js
 
-      # -p 1: both test packages wipe the same database, so they must not run at once.
+      # -p 1: the test packages wipe the same database, so they must not run at once.
       - name: go test
         shell: bash
         run: go test -p 1 -count=1 -race -v ./... 2>&1 | tee test.log
@@ -69,4 +69,4 @@ jobs:
           fi
 
       - name: Build
-        run: go build ./cmd/docket
+        run: go build ./cmd/...
