@@ -623,6 +623,10 @@ dialog::backdrop {
   border-radius: var(--bv-radius-lg);
   transition: background-color var(--bv-duration) var(--bv-ease), border-color var(--bv-duration) var(--bv-ease);
 }
+/* A column with no tasks shows only while a card is dragged, as a place to drop it. */
+.board:not(.is-dropping) > .col.is-empty {
+  display: none;
+}
 .col.is-over {
   background-color: var(--bv-alert-info-bg);
   border-color: var(--bv-alert-info-border);
