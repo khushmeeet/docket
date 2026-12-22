@@ -131,6 +131,9 @@ func (s *Server) searchPage(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 	}
+	if !s.openInPlace(w, r, p) {
+		return
+	}
 	p.Data = d
 	s.render(w, http.StatusOK, "search", p)
 }

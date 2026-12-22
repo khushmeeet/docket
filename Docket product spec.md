@@ -127,7 +127,7 @@ The Now screen is the first screen that the user sees. It shows the tasks in Doi
 - A filter at the top has three options: All, Doing, and Flagged.
 - The list has two groups, Doing and Flagged. Each group shows its number of tasks. A group with no tasks does not show, unless the filter is set to it.
 - Each row also shows the project name and its color dot.
-- Enter or a click on a task opens its project list, with the task panel open on that task. The Inbox and Search screens do the same.
+- Enter or a click on a task opens it in the task panel, on this screen. The filter and the scroll position stay.
 - At the bottom, one line shows the keyboard shortcuts for the screen.
 
 ### Inbox
@@ -137,7 +137,8 @@ The Inbox screen shows the tasks with the Inbox status, from all projects. It us
 - The tasks are in groups, one group for each project, in the order of the sidebar. Each group shows its number of tasks.
 - There is no filter. Each row shows the status, the task ID, the title, and the type.
 - The user sorts each task with the keys: s changes the status, t changes the type, p changes the project, and f sets the flag.
-- A task that leaves the Inbox status leaves this screen.
+- Enter or a click on a task opens it in the task panel, on this screen.
+- A task that leaves the Inbox status leaves the list. If it is open, the task panel keeps it open, and the keys still change it. From there, j goes to the next task.
 
 ### Project list
 
@@ -170,15 +171,15 @@ Each project has one Notes page. The user writes plans, ideas, and bugs on it, a
 - A type tag in the line, for example #bug, sets the type of the task. Docket then removes the tag from the line.
 - Docket writes the task ID at the end of the line, for example \[NL-11\]. The page shows the ID as a chip with the status icon of the task.
 - When the task is done, the line has grey text.
-- A click on a chip opens the task.
+- A click on a chip opens the task in the task panel, next to the notes. The e key then edits the task.
 
 ### Task panel
 
-The task panel opens at the right of the project list. It has a fixed width of approximately 400 px and goes from the top to the bottom of the window.
+The task panel opens at the right of the screen that the user is on: Now, Inbox, the project list, the board, the notes, Search, or Archive. The screen does not change. The panel has a fixed width of approximately 400 px and goes from the top to the bottom of the window.
 
 - The top line shows the task ID and a Close button.
 - Under it are the title, a Status button, a Type button, and a Project button. The Project button moves the task to a different project. The panel then shows the task in that project.
-- The description is under the buttons. It uses Markdown. It has a maximum of 50,000 characters. A task ID in square brackets, for example \[NL-11\], shows as a chip, as in the notes. A click on the chip opens the task.
+- The description is under the buttons. It uses Markdown. It has a maximum of 50,000 characters. A task ID in square brackets, for example \[NL-11\], shows as a chip, as in the notes. A click on the chip opens the task. On the project list and the board, it opens the project list of that task. On the other screens, it opens in the same panel.
 - The checklist is under the description. A click on a box marks the step as done. The task row shows the progress, for example “2 of 4”.
 - The e key starts edit mode for the title, the description, and the checklist. In edit mode, Enter at the end of a step adds a step below it. Backspace in an empty step removes the step. Esc ends edit mode.
 - The bottom line stays at the bottom of the panel. It shows the keyboard shortcuts and the Archive button.
@@ -194,7 +195,9 @@ The user opens search with the Search button or the / key. Search finds tasks by
 - A match in the title is highlighted. If the match is only in the description, a line below the title shows the matching words.
 - The All, Open, and Done buttons filter the results by status.
 - Search does not show archived tasks. A line below the results shows how many archived tasks match. Show adds them to the results, with the Archived label. The tasks of an archived project count as archived tasks.
-- Esc goes back to the previous screen.
+- Enter or a click on a result opens the task in the task panel, on this screen. The cursor then leaves the search box, so the keys change the task. The / key goes back to the box.
+- A new search or a different filter closes the task. The search box is off while a task is in edit mode.
+- Esc closes the open task. If no task is open, Esc goes back to the previous screen.
 
 ### Archive
 
@@ -203,6 +206,7 @@ The Archive screen shows the archived projects and tasks. Docket does not delete
 - Archived projects are at the top. Each row shows the color dot, the key, the name, the number of tasks, and the date of the archive.
 - Archived tasks are in groups by the month of the archive. The newest month is first.
 - The Restore button shows on the selected row and on the row below the pointer. The r key restores the selected item.
+- Enter or a click on a task opens it in the task panel, on this screen.
 - A restored task goes back to its project, with the status that it had. A restored project goes back to the sidebar, with its tasks. Tasks that the user archived alone before stay in the archive.
 - When the user archives a project, its tasks also go out of the main screens. The task count of an archived project does not include the tasks that the user archived alone.
 

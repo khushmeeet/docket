@@ -177,7 +177,7 @@ The templates, CSS, JavaScript and icon are embedded, so the binary is the only 
 | Key | Action |
 | --- | --- |
 | `j` `k` | Move the selection |
-| `Enter` | Open the selected task |
+| `Enter` | Open the selected task in the task panel, on the same screen |
 | `s` / `t` / `p` | Status / type / project menu for the selected task; pick with the number keys |
 | `f` | Set or remove the flag |
 | `e` | Edit the open task, or the notes. In a task's edit mode, `Enter` adds a step, `Backspace` in an empty step removes it, `Esc` saves |
@@ -188,7 +188,7 @@ The templates, CSS, JavaScript and icon are embedded, so the binary is the only 
 | `⌘Enter` | Make a task from the selected line, or in edit mode the line with the cursor (Notes) |
 | `v` | Next project view: list, board, notes |
 | `r` | Restore the selected item (Archive) |
-| `Esc` | Close the task panel, a dialog or the palette; on Search, go back |
+| `Esc` | Close the task panel, a dialog or the palette; on Search with no task open, go back |
 | `⌘Enter` | Submit a dialog, or save the open task in edit mode |
 
 ## Layout

@@ -1,5 +1,6 @@
 {{define "main"}}{{$d := .Data}}{{$p := $d.Head.Project}}
-<main class="main">
+<main class="split">
+<div class="main">
 {{template "project-head" dict "Head" $d.Head "URI" .URI}}
 {{if $d.Edit}}
 <form method="post" action="/p/{{$p.Key}}/notes" class="notes-edit" aria-label="Edit {{$p.Name}} notes" data-edit data-notes-edit>
@@ -44,5 +45,7 @@
 <a href="/p/{{$p.Key}}/notes?edit=1" class="btn btn-small" data-edit-link>Edit</a>{{end}}
 </div>
 {{end}}
+</div>
+{{template "task-panel" .}}
 </main>
 {{end}}

@@ -66,18 +66,10 @@ var funcs = template.FuncMap{
 	"archiveIcon": func() template.HTML { return archiveIconHTML },
 	"searchURL":   searchURL,
 	"lower":       strings.ToLower,
-	// taskHref is the address of a task, from its ID: the project list with the task open.
-	"taskHref": func(ref string) string {
-		key, seq, ok := store.ParseRef(ref)
-		if !ok {
-			return "/"
-		}
-		return fmt.Sprintf("/p/%s/%d", key, seq)
-	},
-	"statuses":  func() []store.Status { return store.Statuses },
-	"types":     func() []store.Type { return store.Types },
-	"inc":       func(i int) int { return i + 1 },
-	"shortDate": func(t *time.Time) string { return t.Local().Format("2 Jan") },
+	"statuses":    func() []store.Status { return store.Statuses },
+	"types":       func() []store.Type { return store.Types },
+	"inc":         func(i int) int { return i + 1 },
+	"shortDate":   func(t *time.Time) string { return t.Local().Format("2 Jan") },
 	"plural": func(n int, one, many string) string {
 		if n == 1 {
 			return fmt.Sprintf("%d %s", n, one)
@@ -123,6 +115,34 @@ var funcs = template.FuncMap{
 		u.RawQuery = q.Encode()
 		return u.RequestURI()
 	},
+}
+
+// taskHref is the address of a task, from its ID: the project list with the task open.
+func taskHref(ref string) string {
+	key, seq, ok := store.ParseRef(ref)
+	if !ok {
+		return "/"
+	}
+	return fmt.Sprintf("/p/%s/%d", key, seq)
+}
+
+// screenAddress gives the address of a page without an open task, a dialog or a note.
+func screenAddress(u *url.URL) string {
+	q := u.Query()
+	for _, k := range append([]string{"task", "edit"}, dialogParams...) {
+		q.Del(k)
+	}
+	clean := url.URL{Path: u.Path, RawQuery: q.Encode()}
+	return clean.RequestURI()
+}
+
+// withTask gives the address of a screen, which screenAddress gave, with a task open on it.
+func withTask(screen, ref string) string {
+	sep := "?"
+	if strings.Contains(screen, "?") {
+		sep = "&"
+	}
+	return screen + sep + "task=" + ref
 }
 
 // dialogParams carry a dialog and its rejected input back to the page, after a failed form.

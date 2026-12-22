@@ -14,7 +14,8 @@
 </section>
 </main>
 {{else}}
-<main class="main">
+<main class="split">
+<div class="main">
 <div class="page-title">
 <h1>Now <small>In progress or flagged, across all projects</small></h1>
 </div>
@@ -32,11 +33,11 @@
 {{/* An empty group shows only when the filter asks for it. */}}
 <section class="tasks" data-group="doing" aria-label="Doing"{{if not $d.Doing}} data-empty hidden{{end}}>
 <h2 class="leader">Doing <small>{{len $d.Doing}}</small></h2>
-{{range $d.Doing}}{{template "row" dict "T" . "Sel" "" "Project" true}}{{else}}<p class="more">No task is in Doing. Press <kbd class="kbd">s</kbd> on a task to change its status.</p>{{end}}
+{{range $d.Doing}}{{template "row" dict "T" . "Sel" $.Sel "Href" ($.TaskLink .Ref) "Project" true}}{{else}}<p class="more">No task is in Doing. Press <kbd class="kbd">s</kbd> on a task to change its status.</p>{{end}}
 </section>
 <section class="tasks" data-group="flagged" aria-label="Flagged"{{if not $d.Flagged}} data-empty hidden{{end}}>
 <h2 class="leader">Flagged <small>{{len $d.Flagged}}</small></h2>
-{{range $d.Flagged}}{{template "row" dict "T" . "Sel" "" "Project" true}}{{else}}<p class="more">No flagged tasks. Press <kbd class="kbd">f</kbd> on a task to flag it.</p>{{end}}
+{{range $d.Flagged}}{{template "row" dict "T" . "Sel" $.Sel "Href" ($.TaskLink .Ref) "Project" true}}{{else}}<p class="more">No flagged tasks. Press <kbd class="kbd">f</kbd> on a task to flag it.</p>{{end}}
 </section>
 {{if not (or $d.Doing $d.Flagged)}}<p class="more" data-group="all">Nothing is in Doing or flagged. On a task, press <kbd class="kbd">s</kbd> to change its status, or <kbd class="kbd">f</kbd> to flag it.</p>{{end}}
 {{end}}
@@ -51,6 +52,8 @@
 <span><kbd class="kbd">/</kbd> search</span>
 <span><kbd class="kbd">⌘K</kbd> commands</span>
 </div>
+</div>
+{{template "task-panel" .}}
 </main>
 {{end}}
 {{end}}

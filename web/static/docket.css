@@ -558,7 +558,7 @@ dialog::backdrop {
   color: var(--bv-color-muted);
 }
 
-/* ---------- Project list with the task panel ---------- */
+/* ---------- A screen with the task panel ---------- */
 
 .split {
   flex: 999 1 560px;
@@ -1014,8 +1014,8 @@ body.is-resizing {
   .panel-resize:focus-visible::after {
     background-color: var(--bv-color-primary);
   }
-  /* The board next to the panel keeps 400px too, as the list does, so the two stay side by side. */
-  .split > .board-pane {
+  /* Each screen next to the panel keeps 400px too, as the list does, so the two stay side by side. */
+  .split > .main {
     flex-basis: 400px;
   }
   .task-panel {
