@@ -199,6 +199,54 @@ func TestTasks(tt *testing.T) {
 	}
 }
 
+func TestInboxAndProjects(tt *testing.T) {
+	t := newTester(tt)
+	t.contains(t.ok("projects"), "No projects.", "dk project add")
+	t.ok("project", "add", "Nightlight", "--key", "NL")
+	t.ok("project", "add", "Hearth", "--key", "HR")
+	if out := t.ok("inbox"); out != "No tasks.\n" {
+		t.Errorf("empty inbox: %q", out)
+	}
+	t.ok("add", "Fix tailing", "-p", "NL")
+	t.ok("add", "Dark mode", "-p", "HR")
+	t.ok("add", "Sorted", "-p", "NL", "--status", "todo")
+	t.ok("add", "Complete", "-p", "HR", "--status", "done")
+
+	// Inbox has the tasks of all projects, also when DOCKET_PROJECT names one.
+	t.env["DOCKET_PROJECT"] = "NL"
+	out := t.ok("inbox")
+	t.contains(out, "NL-1  inbox  feature  Fix tailing\n", "HR-1  inbox  feature  Dark mode\n")
+	if strings.Count(out, "\n") != 2 {
+		t.Errorf("inbox:\n%s", out)
+	}
+	t.contains(t.ok("projects"), "NL  2 open  0 done  Nightlight\n", "HR  1 open  1 done  Hearth\n")
+
+	t.ok("project", "archive", "HR")
+	if out := t.ok("inbox"); out != "NL-1  inbox  feature  Fix tailing\n" {
+		t.Errorf("inbox with an archived project: %q", out)
+	}
+	if out := t.ok("projects"); out != "NL  2 open  0 done  Nightlight\n" {
+		t.Errorf("projects with an archived project: %q", out)
+	}
+	t.fails(2, "unexpected argument", "inbox", "NL")
+	t.fails(2, "unexpected argument", "projects", "NL")
+}
+
+func TestStepAdd(tt *testing.T) {
+	t := newTester(tt)
+	t.ok("project", "add", "Nightlight", "--key", "NL")
+	t.ok("add", "Fix tailing", "-p", "NL", "--step", "one")
+	t.ok("step", "check", "NL-1", "1")
+
+	// New steps go at the end, not done, and the other steps stay.
+	t.contains(t.ok("step", "add", "nl-1", "two words", "three"), "Checklist (1/3)\n1. [x] one\n2. [ ] two words\n3. [ ] three\n")
+	if d := t.task("NL-1"); len(d.Checklist) != 3 || d.StepsDone != 1 || d.Checklist[2].Text != "three" {
+		t.Errorf("got %+v", d)
+	}
+	t.fails(2, "an argument is missing", "step", "add", "NL-1")
+	t.fails(3, "NL-9", "step", "add", "NL-9", "x")
+}
+
 func TestLimitSaysThatTheListIsCut(tt *testing.T) {
 	t := newTester(tt)
 	t.ok("project", "add", "Nightlight", "--key", "NL")
