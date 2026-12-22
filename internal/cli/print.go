@@ -109,7 +109,8 @@ Flags for all commands (flags can be anywhere on the line):
   --server ADDRESS  the Docket server
 
 Environment:
-  DOCKET_URL      the server address (default ` + defaultServer + `)
+  DOCKET_URL      the server address (default: the one from "dk config server",
+                  or ` + defaultServer + `)
   DOCKET_PROJECT  the key of the project to use when there is no -p
 
 Usual work on a task:

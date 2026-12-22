@@ -475,3 +475,49 @@ func TestServerWithoutAPI(tt *testing.T) {
 	ts.Close()
 	t.fails(1, "cannot reach Docket", "now")
 }
+
+func TestConfig(tt *testing.T) {
+	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		io.WriteString(w, "{}")
+	}))
+	defer ts.Close()
+	home := tt.TempDir()
+	t := &tester{tt, map[string]string{"HOME": home}}
+	file := filepath.Join(home, ".config", "docket", "config.json")
+
+	t.contains(t.ok("config"), defaultServer+" (from the default)", file)
+	t.fails(2, "an argument is missing", "config", "server")
+	t.fails(2, "not a server address", "config", "server", "ftp://x")
+	if _, err := os.Stat(file); !os.IsNotExist(err) {
+		t.Errorf("a refused address made the file: %v", err)
+	}
+
+	// The saved address gets its http://, and the next commands use it.
+	t.contains(t.ok("config", "server", strings.TrimPrefix(ts.URL, "http://")), "Saved the server "+ts.URL)
+	t.contains(t.ok("config"), ts.URL+" (from the config file)")
+	t.contains(t.ok("projects"), "No projects.")
+
+	// DOCKET_URL goes before the file, and --server before both.
+	t.env["DOCKET_URL"] = "http://env.test"
+	t.contains(t.ok("config"), "http://env.test (from DOCKET_URL)")
+	t.contains(t.ok("config", "--server", "http://flag.test"), "http://flag.test (from --server)")
+	t.contains(t.ok("--server", "http://flag.test", "config", "--json"), `"from": "--server"`)
+	if _, _, errs := t.run("", "config", "server", ts.URL); !strings.Contains(errs, "DOCKET_URL is set") {
+		t.Errorf("no warning about DOCKET_URL: %q", errs)
+	}
+	t.env["DOCKET_URL"] = ""
+
+	// With a broken file, dk does not go to the default server.
+	if err := os.WriteFile(file, []byte("{"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	t.fails(1, "cannot use the config file", "projects")
+	t.contains(t.ok("help"), "config server ADDRESS")
+	t.contains(t.ok("projects", "--server", ts.URL), "No projects.")
+	t.ok("config", "server", ts.URL)
+	t.contains(t.ok("projects"), "No projects.")
+
+	t.env = map[string]string{"HOME": home, "XDG_CONFIG_HOME": filepath.Join(home, "xdg")}
+	t.contains(t.ok("config"), defaultServer, filepath.Join(home, "xdg", "docket", "config.json"))
+}
