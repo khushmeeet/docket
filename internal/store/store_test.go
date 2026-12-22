@@ -43,6 +43,20 @@ func mustProject(t *testing.T, s *Store, name, key string) Project {
 	return p
 }
 
+// updateTask saves the edit form of a task as a page that loaded just now does.
+func updateTask(s *Store, id int64, title, body string, steps []Step) error {
+	ctx := context.Background()
+	var ref string
+	if err := s.pool.QueryRow(ctx, `SELECT p.key || '-' || t.seq FROM tasks t JOIN projects p ON p.id = t.project_id WHERE t.id = $1`, id).Scan(&ref); err != nil {
+		return err
+	}
+	t, err := s.GetTask(ctx, ref)
+	if err != nil {
+		return err
+	}
+	return s.UpdateTask(ctx, id, t.EditVersion(), title, body, steps)
+}
+
 func mustTask(t *testing.T, s *Store, p Project, title string) Task {
 	t.Helper()
 	task, err := s.CreateTask(context.Background(), p.ID, title, "")
@@ -300,7 +314,7 @@ func TestUpdateTaskChecklist(t *testing.T) {
 	ctx := context.Background()
 	p := mustProject(t, s, "Nightlight", "NL")
 	task := mustTask(t, s, p, "share link")
-	err := s.UpdateTask(ctx, task.ID, "Shareable link", "Guests join.\r\n", []Step{{Text: "token"}, {Text: " "}, {Text: "join page"}, {Text: "expire"}})
+	err := updateTask(s, task.ID, "Shareable link", "Guests join.\r\n", []Step{{Text: "token"}, {Text: " "}, {Text: "join page"}, {Text: "expire"}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -312,7 +326,7 @@ func TestUpdateTaskChecklist(t *testing.T) {
 	_ = s.SetCheck(ctx, task.ID, join.ID, true)
 
 	// Move expire first, rename join, drop token, add one.
-	err = s.UpdateTask(ctx, task.ID, "Shareable link", "", []Step{{ID: expire.ID, Text: "expire"}, {ID: join.ID, Text: "join page for guests"}, {Text: "copy button"}})
+	err = updateTask(s, task.ID, "Shareable link", "", []Step{{ID: expire.ID, Text: "expire"}, {ID: join.ID, Text: "join page for guests"}, {Text: "copy button"}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -331,7 +345,7 @@ func TestUpdateTaskChecklist(t *testing.T) {
 	}
 
 	// Replace every step with a new one: no old step stays.
-	if err := s.UpdateTask(ctx, task.ID, "Shareable link", "", []Step{{ID: expire.ID, Text: ""}, {Text: "invite"}}); err != nil {
+	if err := updateTask(s, task.ID, "Shareable link", "", []Step{{ID: expire.ID, Text: ""}, {Text: "invite"}}); err != nil {
 		t.Fatal(err)
 	}
 	got, _ = s.GetTask(ctx, task.Ref())
@@ -340,7 +354,7 @@ func TestUpdateTaskChecklist(t *testing.T) {
 	}
 
 	// Clear the checklist.
-	if err := s.UpdateTask(ctx, task.ID, "Shareable link", "", nil); err != nil {
+	if err := updateTask(s, task.ID, "Shareable link", "", nil); err != nil {
 		t.Fatal(err)
 	}
 	got, _ = s.GetTask(ctx, task.Ref())
@@ -354,7 +368,7 @@ func TestExport(t *testing.T) {
 	ctx := context.Background()
 	p := mustProject(t, s, "Nightlight", "NL")
 	task := mustTask(t, s, p, "share link")
-	_ = s.UpdateTask(ctx, task.ID, "share link", "body", []Step{{Text: "one"}})
+	_ = updateTask(s, task.ID, "share link", "body", []Step{{Text: "one"}})
 	out, err := s.Export(ctx)
 	if err != nil {
 		t.Fatal(err)
@@ -513,7 +527,7 @@ func TestSearch(t *testing.T) {
 	nl := mustProject(t, s, "Nightlight", "NL")
 	hr := mustProject(t, s, "hearth", "HR")
 	link := mustTask(t, s, nl, "Shareable no-signup game link")
-	if err := s.UpdateTask(ctx, link.ID, link.Title, "Guests join from a link, no account needed.", nil); err != nil {
+	if err := updateTask(s, link.ID, link.Title, "Guests join from a link, no account needed.", nil); err != nil {
 		t.Fatal(err)
 	}
 	drop := mustTask(t, s, nl, "Drop guest games when they end")
@@ -646,7 +660,7 @@ func TestMoveTask(t *testing.T) {
 	nl, hr := mustProject(t, s, "Nightlight", "NL"), mustProject(t, s, "hearth", "HR")
 	mustTask(t, s, hr, "log tailing")
 	task := mustTask(t, s, nl, "restart service")
-	if err := s.UpdateTask(ctx, task.ID, "restart service", "by hand", []Step{{Text: "one"}}); err != nil {
+	if err := updateTask(s, task.ID, "restart service", "by hand", []Step{{Text: "one"}}); err != nil {
 		t.Fatal(err)
 	}
 	_ = s.SetStatus(ctx, task.ID, StatusDoing)
@@ -724,10 +738,10 @@ func TestDescriptionLimit(t *testing.T) {
 		b.WriteByte(' ')
 	}
 	full := string([]rune(b.String())[:maxBodyLen-1]) + "x"
-	if err := s.UpdateTask(ctx, task.ID, "long", full, nil); err != nil {
+	if err := updateTask(s, task.ID, "long", full, nil); err != nil {
 		t.Fatalf("a description at the limit: %v", err)
 	}
-	wantField(t, s.UpdateTask(ctx, task.ID, "long", full+"x", nil), "body")
+	wantField(t, updateTask(s, task.ID, "long", full+"x", nil), "body")
 	if got, _ := s.GetTask(ctx, "NL-1"); got.Body != full {
 		t.Fatal("the refused save changed the description")
 	}

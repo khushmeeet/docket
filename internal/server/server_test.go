@@ -8,11 +8,14 @@ import (
 	"net/http/httptest"
 	"net/url"
 	"os"
+	"reflect"
 	"regexp"
+	"strconv"
 	"strings"
 	"testing"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/khushmeeet/docket/internal/api"
 	"github.com/khushmeeet/docket/internal/store"
 )
 
@@ -79,6 +82,24 @@ func post(t *testing.T, ts *httptest.Server, path string, form url.Values) (int,
 	}
 	res.Body.Close()
 	return res.StatusCode, res.Header.Get("Location")
+}
+
+// editTask saves the edit form of a task as a page that loaded just now does.
+func editTask(t *testing.T, ts *httptest.Server, ref string, form url.Values) (int, string) {
+	t.Helper()
+	form.Set("version", editVersion(t, ts, ref))
+	return post(t, ts, "/t/"+ref+"/edit", form)
+}
+
+// editVersion reads the version of a task from its edit form.
+func editVersion(t *testing.T, ts *httptest.Server, ref string) string {
+	t.Helper()
+	_, body := get(t, ts, "/p/"+strings.Replace(ref, "-", "/", 1)+"?edit=1")
+	m := regexp.MustCompile(`name="version" value="([0-9a-f]{32})"`).FindStringSubmatch(body)
+	if m == nil {
+		t.Fatalf("no version in the edit form of %s", ref)
+	}
+	return m[1]
 }
 
 func wantRedirect(t *testing.T, status int, loc, want string) {
@@ -180,7 +201,7 @@ func TestProjectsAndTasks(t *testing.T) {
 	// The status menu numbers its options from 1, for the keys 1 to 4.
 	wantContains(t, body, `<kbd class="kbd">1</kbd></button>`, `<kbd class="kbd">4</kbd></button>`)
 
-	code, _ = post(t, ts, "/t/NL-1/edit", url.Values{
+	code, _ = editTask(t, ts, "NL-1", url.Values{
 		"title": {"Shareable no-signup link"}, "body": {"Guests **join** from a link. <script>alert(1)</script>"},
 		"step_id": {"0", "0"}, "step_text": {"Session token", "Join page"}, "back": {"/p/NL/1"},
 	})
@@ -192,7 +213,7 @@ func TestProjectsAndTasks(t *testing.T) {
 	if strings.Contains(body, "<script>alert(1)</script>") {
 		t.Error("raw HTML in a description reached the page")
 	}
-	code, _ = post(t, ts, "/t/NL-1/edit", url.Values{"title": {""}, "back": {"/p/NL/1"}})
+	code, _ = editTask(t, ts, "NL-1", url.Values{"title": {""}, "back": {"/p/NL/1"}})
 	if code != http.StatusUnprocessableEntity {
 		t.Errorf("edit with no title: %d, want 422", code)
 	}
@@ -354,7 +375,7 @@ func TestBoard(t *testing.T) {
 	}
 	post(t, ts, "/t/NL-5/status", url.Values{"status": {"todo"}})
 	post(t, ts, "/t/NL-6/flag", url.Values{"flagged": {"true"}})
-	post(t, ts, "/t/NL-6/edit", url.Values{"title": {"six"}, "step_id": {"0", "0"}, "step_text": {"a", "b"}})
+	editTask(t, ts, "NL-6", url.Values{"title": {"six"}, "step_id": {"0", "0"}, "step_text": {"a", "b"}})
 	post(t, ts, "/t/NL-6/status", url.Values{"status": {"doing"}})
 
 	code, body := get(t, ts, "/p/NL/board")
@@ -411,7 +432,7 @@ func TestBoard(t *testing.T) {
 		`href="/p/NL/board/5?edit=1"`, `name="back" value="/p/NL/board"><button type="submit" class="btn btn-small">Archive`,
 		`href="/p/NL/board" class="btn btn-small active" aria-current="page" data-view`)
 	_, body = get(t, ts, "/p/NL/board/5?edit=1")
-	wantContains(t, body, `data-col="inbox"`, `action="/t/NL-5/edit"`, `name="back" value="/p/NL/board/5"`, `<a href="/p/NL/board/5" class="btn btn-small">Cancel</a>`)
+	wantContains(t, body, `data-col="inbox"`, `action="/t/NL-5/edit"`, `name="back" value="/p/NL/board/5"`, `<a href="/p/NL/board/5" class="btn btn-small" data-cancel>Cancel</a>`)
 	if code, _ := get(t, ts, "/p/NL/board/99"); code != 404 {
 		t.Errorf("/p/NL/board/99: %d, want 404", code)
 	}
@@ -593,7 +614,7 @@ func TestSearchPage(t *testing.T) {
 	post(t, ts, "/projects", url.Values{"name": {"hearth"}, "key": {"HR"}, "color": {"#F0896A"}})
 	post(t, ts, "/tasks", url.Values{"quick": {"nl Guest <b>chat</b> in the lobby"}})
 	post(t, ts, "/tasks", url.Values{"quick": {"nl Shareable game link"}})
-	post(t, ts, "/t/NL-2/edit", url.Values{"title": {"Shareable game link"}, "body": {"Guests join from a link."}})
+	editTask(t, ts, "NL-2", url.Values{"title": {"Shareable game link"}, "body": {"Guests join from a link."}})
 	post(t, ts, "/tasks", url.Values{"quick": {"hr Guest access"}})
 	post(t, ts, "/tasks", url.Values{"quick": {"hr Old guest list"}})
 	post(t, ts, "/t/HR-2/archive", nil)
@@ -713,7 +734,7 @@ func TestMoveTaskToProject(t *testing.T) {
 			t.Errorf("a move to %q gives %d, want 400", key, code)
 		}
 	}
-	if code, _ := post(t, ts, "/t/HR-3/edit", url.Values{"title": {"x"}, "body": {strings.Repeat("a", 50_001)}}); code != http.StatusUnprocessableEntity {
+	if code, _ := editTask(t, ts, "HR-3", url.Values{"title": {"x"}, "body": {strings.Repeat("a", 50_001)}}); code != http.StatusUnprocessableEntity {
 		t.Errorf("a description over the limit gives %d, want 422", code)
 	}
 }
@@ -727,7 +748,7 @@ func TestDescriptionChips(t *testing.T) {
 	post(t, ts, "/tasks", url.Values{"title": {"log tailing"}, "project": {"HR"}})
 	post(t, ts, "/t/HR-1/status", url.Values{"status": {"done"}})
 	body := "Needs [HR-1] first, not [HR-9].\n\nIn code: `[HR-1]`. A tag: #bug <script>alert(1)</script>"
-	post(t, ts, "/t/NL-1/edit", url.Values{"title": {"share link"}, "body": {body}})
+	editTask(t, ts, "NL-1", url.Values{"title": {"share link"}, "body": {body}})
 
 	for _, path := range []string{"/p/NL/1", "/p/NL/board/1"} {
 		_, page := get(t, ts, path)
@@ -740,4 +761,49 @@ func TestDescriptionChips(t *testing.T) {
 	// Edit mode has the Markdown as it is.
 	_, page := get(t, ts, "/p/NL/1?edit=1")
 	wantContains(t, page, "Needs [HR-1] first")
+}
+
+// A coding agent, or a second tab, changes a task while it is open in edit mode.
+func TestEditFromAnOldPage(t *testing.T) {
+	ts := testServer(t)
+	call(t, ts, "POST", "/api/projects", `{"name":"Nightlight","key":"NL"}`, nil)
+	call(t, ts, "POST", "/api/tasks", `{"project":"NL","title":"x","body":"Plan","steps":["one"]}`, nil)
+	save := func(version string) int {
+		t.Helper()
+		code, _ := post(t, ts, "/t/NL-1/edit", url.Values{"title": {"mine"}, "body": {"Mine"}, "version": {version}})
+		return code
+	}
+	read := func() (d api.TaskDetail) {
+		call(t, ts, "GET", "/api/tasks/NL-1", "", &d)
+		return d
+	}
+	step := strconv.FormatInt(read().Checklist[0].ID, 10)
+	for _, change := range []string{
+		`{"append_body":"Found it."}`, `{"title":"theirs"}`, `{"add_steps":["two"]}`,
+		`{"steps":[{"id":` + step + `,"text":"first"}]}`, `{"steps":[{"id":` + step + `,"remove":true}]}`,
+	} {
+		v := editVersion(t, ts, "NL-1")
+		call(t, ts, "PATCH", "/api/tasks/NL-1", change, nil)
+		want := read()
+		if code := save(v); code != http.StatusConflict {
+			t.Errorf("save after %s: got %d, want 409", change, code)
+		}
+		if got := read(); !reflect.DeepEqual(got, want) {
+			t.Errorf("the refused save after %s changed the task: %+v", change, got)
+		}
+	}
+	if code := save(""); code != http.StatusConflict {
+		t.Errorf("save with no version: got %d, want 409", code)
+	}
+
+	// Saving the form keeps these parts, so a change to them does not stop it.
+	v := editVersion(t, ts, "NL-1")
+	id := strconv.FormatInt(read().Checklist[0].ID, 10)
+	call(t, ts, "PATCH", "/api/tasks/NL-1", `{"status":"doing","type":"bugfix","flagged":true,"steps":[{"id":`+id+`,"done":true}]}`, nil)
+	if code := save(v); code != http.StatusSeeOther {
+		t.Errorf("save after a change of status: got %d, want 303", code)
+	}
+	if d := read(); d.Body != "Mine" || d.Status != "doing" || d.Type != "bugfix" || !d.Flagged {
+		t.Errorf("got %+v", d)
+	}
 }

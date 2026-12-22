@@ -26,6 +26,13 @@ adds the Notes page at `/p/KEY/notes`: one Markdown page for each project, where
 A task ID in square brackets, for example `[NL-11]`, also shows as a chip in a task's
 description.
 
+## Edit a task
+
+The edit form carries the version of the title, the description and the steps that it
+showed. If one of them changed since, for example through `dk`, Docket refuses the save
+and the typed text stays on the page. A change of the status, the type, the flag or a
+done step does not stop a save. `Esc` with nothing changed only closes the form.
+
 ## Move a task to a different project
 
 `p`, or the Project button in the task panel, moves a task. It gets the next number of
@@ -98,6 +105,58 @@ the host in `-addr`. This stops other sites from reaching it through DNS rebindi
 open it by its Tailscale name, list the names, for example
 `-hosts hearth,hearth.tail1234.ts.net`. Any other name gets 421 Misdirected Request.
 
+## Command line (dk)
+
+`dk` does in a terminal what the web pages do. It is mainly for coding agents such as
+Claude Code. It talks to a running Docket server over HTTP, so it needs no database access.
+
+```sh
+go install ./cmd/dk
+export DOCKET_URL=http://127.0.0.1:8080
+dk help
+```
+
+| Environment | Use | Default |
+| --- | --- | --- |
+| `DOCKET_URL` | The address of the server | `http://127.0.0.1:8080` |
+| `DOCKET_PROJECT` | The project key when a command has no `-p` | none |
+
+```sh
+dk list -p NL                                  # the open tasks of a project
+dk show NL-14                                  # a task, its description and checklist
+dk add "Fix log tailing" -p HR --type bug --step "Write a test"
+dk status NL-14 doing
+dk step check NL-14 1
+dk edit NL-14 --append "The watcher drops events."
+dk notes -n -p NL                              # the notes, with line numbers and the version
+dk notes task 3 4 --version N -p NL            # make tasks from lines 3 and 4
+```
+
+- Output is one short line for each task. `--json` gives JSON, also after a change.
+- `dk edit` changes only the parts that it names, so it keeps what someone else changed
+  in the other parts.
+- A title is used as typed: `#bug` in it stays text. Use `--type bug`.
+- `dk notes task` needs the version from `dk notes`. If the notes changed since, Docket
+  refuses the change (exit code 5).
+- Docket keeps no old versions, so what replaces text is off for now: `dk edit` with
+  `--title`, `--body` or `--body-file`, and `dk notes save`. Use the web pages for that. To
+  turn it on, set `replaceText` to true in `internal/cli/commands.go` and install `dk` again.
+- Exit codes: 0 success, 1 error, 2 bad command line, 3 not found, 4 refused by Docket,
+  5 the notes changed.
+
+To tell an agent about it, put this in the `CLAUDE.md` of a project, with the correct key:
+
+```md
+Tasks for this project are in Docket, project NL. Use the `dk` command (`dk help`).
+Before you work on a task, run `dk show ID` and `dk status ID doing`. Check off its steps as
+you finish them. Record findings with `dk edit ID --append`. When it is complete, run
+`dk status ID done`. Add bugs that you find on the way with `dk add`.
+```
+
+The server side is a JSON API under `/api/`, with the same Host check and cross-site
+protection as the pages. Like the pages, it has no sign-in: who can reach the server can
+use it.
+
 ## Build and deploy
 
 ```sh
@@ -136,10 +195,13 @@ The templates, CSS, JavaScript and icon are embedded, so the binary is the only 
 
 ```
 cmd/docket/          main: flags, migrations, HTTP server
+cmd/dk/              main of the dk command
+internal/api/        the JSON types that the server and dk exchange
+internal/cli/        the dk command: commands, output, HTTP client
 internal/notes/      Notes Markdown: the lines that can become tasks, and the rewrite of a line
 internal/quick/      The quick-add line of the command palette
 internal/store/      PostgreSQL: schema (migrations/), projects, tasks, notes, search, export
-internal/server/     routes, page handlers, form actions, template helpers
+internal/server/     routes, page handlers, form actions, the JSON API, template helpers
 web/templates/       html/template pages; layout.html and parts.html are shared
 web/static/          bevel-0.7.0.css, docket.css, docket.js, icon.svg
 docket-reference/    static reference screens from the design canvas

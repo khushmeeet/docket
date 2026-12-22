@@ -1,0 +1,100 @@
+package cli
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"fmt"
+	"io"
+	"net/http"
+	"net/url"
+	"strings"
+	"time"
+
+	"github.com/khushmeeet/docket/internal/api"
+)
+
+// client sends requests to the JSON API of a Docket server.
+type client struct {
+	base string // http://127.0.0.1:8080
+	http *http.Client
+}
+
+func newClient(server string) (*client, error) {
+	if !strings.Contains(server, "://") {
+		server = "http://" + server
+	}
+	u, err := url.Parse(server)
+	if err != nil || u.Host == "" || (u.Scheme != "http" && u.Scheme != "https") {
+		return nil, usagef("%q is not a server address. Use, for example, http://127.0.0.1:8080.", server)
+	}
+	// The time covers a server that must first start, as on Fly.io.
+	return &client{base: strings.TrimRight(u.String(), "/"), http: &http.Client{Timeout: time.Minute}}, nil
+}
+
+// apiError is an answer that is not a success.
+type apiError struct {
+	status int
+	msg    string
+}
+
+func (e *apiError) Error() string { return e.msg }
+
+// path joins the parts of an API path, and escapes them.
+func path(parts ...string) string {
+	for i, p := range parts {
+		parts[i] = url.PathEscape(p)
+	}
+	return "/api/" + strings.Join(parts, "/")
+}
+
+// do sends in as JSON, unless it is nil, and reads the answer into out.
+func (c *client) do(ctx context.Context, method, path string, in, out any) error {
+	res, err := c.send(ctx, method, path, in)
+	if err != nil {
+		return err
+	}
+	defer res.Body.Close()
+	if err := json.NewDecoder(res.Body).Decode(out); err != nil {
+		return fmt.Errorf("cannot read the answer of %s: %w", c.base, err)
+	}
+	return nil
+}
+
+// send gives the answer to a request when it is a success with JSON. The caller closes its body.
+func (c *client) send(ctx context.Context, method, path string, in any) (*http.Response, error) {
+	var body io.Reader
+	if in != nil {
+		b, err := json.Marshal(in)
+		if err != nil {
+			return nil, err
+		}
+		body = bytes.NewReader(b)
+	}
+	req, err := http.NewRequestWithContext(ctx, method, c.base+path, body)
+	if err != nil {
+		return nil, err
+	}
+	if in != nil {
+		req.Header.Set("Content-Type", "application/json")
+	}
+	res, err := c.http.Do(req)
+	if err != nil {
+		return nil, fmt.Errorf("cannot reach Docket: %w\nIs the server running at %s? Set DOCKET_URL or --server to its address", err, c.base)
+	}
+	isJSON := strings.HasPrefix(res.Header.Get("Content-Type"), "application/json")
+	if res.StatusCode == http.StatusOK && isJSON {
+		return res, nil
+	}
+	defer res.Body.Close()
+	text, _ := io.ReadAll(io.LimitReader(res.Body, 64<<10))
+	var e api.Error
+	switch {
+	case isJSON && json.Unmarshal(text, &e) == nil && e.Error != "":
+		return nil, &apiError{res.StatusCode, e.Error}
+	case strings.HasPrefix(res.Header.Get("Content-Type"), "text/plain"):
+		return nil, &apiError{res.StatusCode, strings.TrimSpace(string(text))}
+	}
+	// A page where the API should be. This is not "not found": the task may well exist.
+	return nil, fmt.Errorf("%s answered %s without JSON. It is not Docket, or a Docket from before dk; update the server", c.base, res.Status)
+}
