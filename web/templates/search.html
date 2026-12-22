@@ -6,7 +6,6 @@
 <input id="q" name="q" type="search" autocomplete="off" spellcheck="false" value="{{$d.Q}}" placeholder="Search titles and descriptions" data-search-input>
 {{if $d.Status}}<input type="hidden" name="status" value="{{$d.Status}}">{{end}}
 {{if $d.Archived}}<input type="hidden" name="archived" value="1">{{end}}
-<kbd class="kbd">esc</kbd>
 </form>
 {{/* docket.js replaces this part while the user types. */}}
 <div class="search-results" data-search-results>
