@@ -812,6 +812,11 @@ dialog::backdrop {
   height: 2.125rem;
   font-size: 0.9375rem;
 }
+/* No focus ring: the cursor is always in this field while the palette is open.
+   Transparent, not none, so that it still shows in high contrast modes. */
+.palette-input input:focus {
+  outline-color: transparent;
+}
 .palette-hint {
   max-inline-size: none;
   margin: 8px 10px 4px;
