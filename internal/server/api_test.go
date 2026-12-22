@@ -75,6 +75,48 @@ func TestAPIRefusesOtherSites(t *testing.T) {
 	}
 }
 
+// Each part can change alone, and a change with no parts leaves the task as it is.
+func TestAPIChangeOnePart(t *testing.T) {
+	ts := testServer(t)
+	call(t, ts, "POST", "/api/projects", `{"name":"Nightlight","key":"NL"}`, nil)
+	call(t, ts, "POST", "/api/tasks", `{"project":"NL","title":"x"}`, nil)
+	var before, d api.TaskDetail
+	for _, c := range []struct {
+		body string
+		ok   func() bool
+	}{
+		{`{"title":"y"}`, func() bool { return d.Title == "y" }},
+		{`{"type":"bugfix"}`, func() bool { return d.Type == "bugfix" }},
+		{`{"status":"todo"}`, func() bool { return d.Status == "todo" }},
+		{`{"flagged":true}`, func() bool { return d.Flagged }},
+		{`{"body":"Text"}`, func() bool { return d.Body == "Text" }},
+		{`{"append_body":"More"}`, func() bool { return d.Body == "Text\n\nMore" }},
+		{`{"add_steps":["one"]}`, func() bool { return len(d.Checklist) == 1 }},
+	} {
+		if got := call(t, ts, "PATCH", "/api/tasks/NL-1", c.body, &d); got != 200 || !c.ok() {
+			t.Errorf("%s: got %d %+v", c.body, got, d)
+		}
+	}
+	call(t, ts, "GET", "/api/tasks/NL-1", "", &before)
+	if got := call(t, ts, "PATCH", "/api/tasks/NL-1", `{}`, &d); got != 200 || !d.UpdatedAt.Equal(before.UpdatedAt) {
+		t.Errorf("a change with no parts: got %d, updated %v, was %v", got, d.UpdatedAt, before.UpdatedAt)
+	}
+}
+
+func TestAPISearchLimit(t *testing.T) {
+	ts := testServer(t)
+	call(t, ts, "POST", "/api/projects", `{"name":"Nightlight","key":"NL"}`, nil)
+	for range 3 {
+		call(t, ts, "POST", "/api/tasks", `{"project":"NL","title":"x"}`, nil)
+	}
+	for limit, want := range map[string]int{"1": 1, "2": 2, "0": 3, "-1": 3, "x": 3, "": 3} {
+		var out api.SearchResult
+		if got := call(t, ts, "GET", "/api/search?q=x&limit="+limit, "", &out); got != 200 || len(out.Tasks) != want || out.Total != 3 {
+			t.Errorf("limit %q: got %d, %d of %d tasks, want %d", limit, got, len(out.Tasks), out.Total, want)
+		}
+	}
+}
+
 func TestAPIMoveToTheSameProject(t *testing.T) {
 	ts := testServer(t)
 	call(t, ts, "POST", "/api/projects", `{"name":"Nightlight","key":"NL"}`, nil)

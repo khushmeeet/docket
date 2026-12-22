@@ -86,6 +86,9 @@ func TestChangeTaskKeepsTheOtherParts(t *testing.T) {
 	other, _ := s.AddTask(ctx, p.ID, NewTask{Title: "Other", Steps: []string{"theirs"}})
 	wantInvalid(t, s.ChangeTask(ctx, task.ID, TaskChange{Title: ptr("New"), Steps: []StepChange{{ID: other.Checklist[0].ID, Remove: true}}}), "steps")
 	wantInvalid(t, s.ChangeTask(ctx, task.ID, TaskChange{AppendBody: strings.Repeat("x", maxBodyLen+1)}), "body")
+	if got = change(TaskChange{Body: ptr(strings.Repeat("é", maxBodyLen))}); len([]rune(got.Body)) != maxBodyLen {
+		t.Errorf("a description of the full length: %d characters", len([]rune(got.Body)))
+	}
 	if got = change(TaskChange{}); got.Title != "Title" {
 		t.Errorf("title: %q", got.Title)
 	}

@@ -8,6 +8,8 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"net/http/httputil"
+	"net/url"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -247,6 +249,129 @@ func TestStepAdd(tt *testing.T) {
 	t.fails(3, "NL-9", "step", "add", "NL-9", "x")
 }
 
+func TestFilters(tt *testing.T) {
+	t := newTester(tt)
+	t.ok("project", "add", "Nightlight", "--key", "NL")
+	t.ok("project", "add", "Hearth", "--key", "HR")
+	t.ok("add", "Fix tailing", "-p", "NL", "--type", "bug", "--status", "done")
+	t.ok("add", "Fix colors", "-p", "NL", "--status", "todo", "--body", "The watcher drops events.")
+	t.ok("add", "Fix sound", "-p", "HR", "--status", "todo")
+
+	// only runs a command that must work, and checks the IDs at the start of its lines.
+	only := func(want string, args ...string) {
+		t.Helper()
+		code, out, errs := t.run("", args...)
+		got := strings.Join(regexp.MustCompile(`(?m)^[A-Z]+-\d+`).FindAllString(out, -1), " ")
+		if code != 0 || got != want || errs != "" {
+			t.Errorf("dk %s: exit %d, got %q, want %q; stderr %q", strings.Join(args, " "), code, got, want, errs)
+		}
+	}
+	only("NL-2", "list", "-p", "NL")
+	only("NL-1", "list", "--status", "done")
+	only("NL-1", "list", "--status", "all", "--type", "bug")
+	only("NL-1", "search", "fix", "--status", "done")
+	only("HR-1", "search", "fix", "-p", "HR")
+	t.env["DOCKET_PROJECT"] = "HR"
+	only("HR-1", "search", "fix")
+	only("NL-2", "search", "fix", "colors", "-A")
+	t.env["DOCKET_PROJECT"] = ""
+
+	// The limits, and the lines that say that there is more.
+	only("NL-2", "list", "-p", "NL", "--limit", "1") // not cut, so stderr says nothing
+	t.contains(t.ok("search", "fix", "--limit", "1"), "These are the first 1 of 3 matches.")
+	if out := t.ok("search", "fix", "--limit", "200"); strings.Count(out, "\n") != 3 {
+		t.Errorf("search with all the matches:\n%s", out)
+	}
+	t.fails(2, "from 1 to 200", "search", "fix", "--limit", "0")
+	t.fails(2, "from 1 to 200", "search", "fix", "--limit", "201")
+	if out := t.ok("search", "watcher"); out != "NL-2  todo  feature  Fix colors\n    watcher drops events\n" {
+		t.Errorf("search in a description: %q", out)
+	}
+}
+
+func TestOneChange(tt *testing.T) {
+	replaceOn(tt)
+	t := newTester(tt)
+	t.ok("project", "add", "Nightlight", "--key", "NX", "--color", "teal")
+	t.fails(2, "say what to change", "project", "edit", "NX")
+	t.contains(t.ok("project", "edit", "NX", "--key", "NL"), "NL  0 open  0 done  Nightlight")
+	var p api.Project
+	if err := json.Unmarshal([]byte(t.ok("project", "edit", "NL", "--color", "Coral", "--json")), &p); err != nil || p.Color != colors["coral"] || p.Name != "Nightlight" {
+		t.Errorf("got %+v, %v", p, err)
+	}
+	if out := t.ok("project", "show", "NL"); out != "NL  0 open  0 done  Nightlight\n" {
+		t.Errorf("a project with no tasks: %q", out)
+	}
+
+	t.ok("add", "One", "-p", "NL")
+	t.ok("add", "Two", "-p", "NL")
+	t.ok("edit", "NL-1", "--type", "bug")
+	t.ok("edit", "NL-1", "--body", "Text")
+	if d := t.task("NL-1"); d.Type != "bugfix" || d.Body != "Text" || d.Title != "One" {
+		t.Errorf("got %+v", d)
+	}
+	t.contains(t.ok("step", "add", "NL-1", "--", "--one", "--two"), "1. [ ] --one\n2. [ ] --two\n")
+
+	// One task is a JSON object, more than one is an array.
+	var many []api.TaskDetail
+	if err := json.Unmarshal([]byte(t.ok("status", "NL-1", "NL-2", "doing", "--json")), &many); err != nil || len(many) != 2 {
+		t.Errorf("got %+v, %v", many, err)
+	}
+	if out := t.ok("status", "NL-1", "todo", "--json"); !strings.HasPrefix(out, "{") {
+		t.Errorf("one task as JSON: %s", out)
+	}
+	out := t.ok("show", "NL-2", "NL-1")
+	if !strings.HasPrefix(out, "NL-2  Two\n") || strings.Count(out, "\n---\n\nNL-1  One\n") != 1 || strings.Count(out, "Checklist") != 1 {
+		t.Errorf("show with two tasks:\n%s", out)
+	}
+	t.fails(3, "NL-99", "status", "NL-99", "done")
+
+	// An address can be without http://.
+	t.contains(t.ok("projects", "--server", strings.TrimPrefix(t.env["DOCKET_URL"], "http://")), "NL  2 open")
+}
+
+// Someone else changes the notes each time after dk reads them and before it saves.
+func TestAppendWhileTheNotesChange(tt *testing.T) {
+	t := newTester(tt)
+	t.ok("project", "add", "Nightlight", "--key", "NL")
+	t.env["DOCKET_PROJECT"] = "NL"
+	to, err := url.Parse(t.env["DOCKET_URL"])
+	if err != nil {
+		t.Fatal(err)
+	}
+	other := &tester{tt, map[string]string{"DOCKET_URL": t.env["DOCKET_URL"], "DOCKET_PROJECT": "NL"}}
+	proxy := httputil.NewSingleHostReverseProxy(to)
+	saves, conflicts := 0, 0
+	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == http.MethodPut {
+			if saves++; saves <= conflicts {
+				if code, _, errs := other.run("", "notes", "append", "--", "- theirs"); code != 0 {
+					t.Errorf("the other change: %s", errs)
+				}
+			}
+		}
+		proxy.ServeHTTP(w, r)
+	}))
+	defer ts.Close()
+	t.env["DOCKET_URL"] = ts.URL
+
+	conflicts = 4
+	if out := t.ok("notes", "append", "--", "- mine"); out != "Saved the notes of NL.\n" || saves != 5 {
+		t.Errorf("%d saves: %q", saves, out)
+	}
+	want := strings.Repeat("- theirs\n", 4) + "- mine\n"
+	if out := t.ok("notes"); out != want {
+		t.Errorf("notes: %q, want %q", out, want)
+	}
+
+	// It stops after 5 tries, and does not say that it saved the text.
+	saves, conflicts = 0, 5
+	t.fails(5, "changed", "notes", "append", "--", "- lost")
+	if out := t.ok("notes"); saves != 5 || strings.Contains(out, "lost") {
+		t.Errorf("%d saves, notes: %q", saves, out)
+	}
+}
+
 func TestLimitSaysThatTheListIsCut(tt *testing.T) {
 	t := newTester(tt)
 	t.ok("project", "add", "Nightlight", "--key", "NL")
@@ -291,6 +416,9 @@ func TestNotes(tt *testing.T) {
 	if err := os.WriteFile(file, []byte("New\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
+	t.fails(2, "give --version", "notes", "save", "--file", file)
+	t.fails(5, "Read them again", "notes", "save", "--version", "0", "--file", file)
+	t.fails(5, "Read them again", "notes", "task", "1", "--version", "0")
 	version, _ := json.Marshal(n.Version)
 	t.ok("notes", "save", "--version", string(version), "--file", file)
 	if out := t.ok("notes"); out != "New\n" {
@@ -320,6 +448,7 @@ func TestCommandLine(tt *testing.T) {
 		t.contains(t.ok(args...), "Usage: dk COMMAND", "DOCKET_URL")
 	}
 	t.contains(t.ok("add", "-h"), "Usage: dk add TITLE", "--body-file FILE")
+	t.contains(t.ok("help", "search"), "All the words must match.\n")
 	for i := range commands {
 		t.contains(t.ok(append([]string{"help"}, strings.Fields(commands[i].name)...)...), "Usage: dk "+commands[i].usage())
 	}
