@@ -29,7 +29,6 @@
 <button type="button" class="btn btn-small" aria-pressed="true" data-filter="all">All</button><button type="button" class="btn btn-small" aria-pressed="false" data-filter="doing">Doing</button><button type="button" class="btn btn-small" aria-pressed="false" data-filter="flagged">Flagged</button>
 </div>
 </div>
-{{if not (or $d.Doing $d.Flagged)}}<p class="more" data-group="all">Nothing is in Doing or flagged. On a task, press <kbd class="kbd">s</kbd> to change its status, or <kbd class="kbd">f</kbd> to flag it.</p>{{end}}
 {{/* An empty group shows only when the filter asks for it. */}}
 <section class="tasks" data-group="doing" aria-label="Doing"{{if not $d.Doing}} data-empty hidden{{end}}>
 <h2 class="leader">Doing <small>{{len $d.Doing}}</small></h2>
@@ -39,7 +38,7 @@
 <h2 class="leader">Flagged <small>{{len $d.Flagged}}</small></h2>
 {{range $d.Flagged}}{{template "row" dict "T" . "Sel" "" "Project" true}}{{else}}<p class="more">No flagged tasks. Press <kbd class="kbd">f</kbd> on a task to flag it.</p>{{end}}
 </section>
-{{if .InboxCount}}<p class="inbox-note">{{plural .InboxCount "task" "tasks"}} in Inbox to sort · <a href="/inbox">Sort</a></p>{{end}}
+{{if not (or $d.Doing $d.Flagged)}}<p class="more" data-group="all">Nothing is in Doing or flagged. On a task, press <kbd class="kbd">s</kbd> to change its status, or <kbd class="kbd">f</kbd> to flag it.</p>{{end}}
 {{end}}
 <div class="hints">
 <span><kbd class="kbd">j</kbd> <kbd class="kbd">k</kbd> move</span>

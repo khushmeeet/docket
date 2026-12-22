@@ -449,24 +449,10 @@ func TestBoard(t *testing.T) {
 	wantRedirect(t, code, loc, "/p/NL/board")
 	_, body = get(t, ts, "/p/NL/board")
 	wantContains(t, body, `Inbox <small>0</small>`, `Doing <small>2</small>`)
-	// A column with no tasks has the mark that hides it, and only that one.
-	wantContains(t, body, `class="col is-empty" data-col="inbox"`)
-	if n := strings.Count(body, "is-empty"); n != 1 {
-		t.Errorf("%d empty columns, want 1", n)
-	}
-	if strings.Contains(body, "No tasks.") {
-		t.Error("a board with tasks says that it has none")
-	}
+	// All four columns show, also the ones with no tasks.
 	post(t, ts, "/projects", url.Values{"name": {"Bare"}, "key": {"BR"}, "color": {"#F0896A"}})
 	_, bare := get(t, ts, "/p/BR/board")
-	wantContains(t, bare, `No tasks. Press <kbd class="kbd">c</kbd> to add one.`)
-	if n := strings.Count(bare, "is-empty"); n != 4 {
-		t.Errorf("a board with no tasks: %d empty columns, want 4", n)
-	}
-	// Done tasks count, also when the board shows nothing else.
-	if _, done := get(t, ts, "/p/HR/board"); strings.Contains(done, "No tasks.") || !strings.Contains(done, `class="col" data-col="done"`) {
-		t.Error("a board with only done tasks looks empty")
-	}
+	wantContains(t, bare, `Inbox <small>0</small>`, `To do <small>0</small>`, `Doing <small>0</small>`, `Done <small>0</small>`)
 
 	// A card opens its task in the panel at the right of the board, and the board stays.
 	wantContains(t, body, `href="/p/NL/board/5" class="card"`)

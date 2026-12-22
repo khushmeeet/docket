@@ -2,11 +2,10 @@
 <main class="split">
 <div class="main board-pane">
 {{template "project-head" dict "Head" $d.Head "URI" .URI}}
-{{if not (or $p.Open $p.Done)}}<p class="more">No tasks.{{if not $p.Archived}} Press <kbd class="kbd">c</kbd> to add one.{{end}}</p>{{end}}
 <div class="board-scroll">
 <div class="board">
 {{range $d.Columns}}
-<section class="col{{if not .Count}} is-empty{{end}}" data-col="{{.Status}}" aria-label="{{.Status.Label}}">
+<section class="col" data-col="{{.Status}}" aria-label="{{.Status.Label}}">
 <div class="col-head"><span class="dot" style="width: 8px; height: 8px; background: {{statusColor .Status}}" aria-hidden="true"></span><h2 class="leader">{{.Status.Label}} <small>{{.Count}}</small></h2></div>
 <div class="col-cards">
 {{range .Tasks}}{{template "card" dict "T" . "Sel" $d.Selected "Done" $d.AllDone}}{{end}}

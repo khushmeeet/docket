@@ -128,7 +128,6 @@ The Now screen is the first screen that the user sees. It shows the tasks in Doi
 - The list has two groups, Doing and Flagged. Each group shows its number of tasks. A group with no tasks does not show, unless the filter is set to it.
 - Each row also shows the project name and its color dot.
 - Enter or a click on a task opens its project list, with the task panel open on that task. The Inbox and Search screens do the same.
-- Under the list, one line of small grey text gives the number of tasks in Inbox. It has a link to the Inbox.
 - At the bottom, one line shows the keyboard shortcuts for the screen.
 
 ### Inbox
@@ -155,7 +154,6 @@ The project list shows all the open tasks of one project.
 The board shows the tasks of one project in columns.
 
 - There are four columns: Inbox, To do, Doing, and Done. The columns go from the top to the bottom of the window.
-- A column with no tasks does not show. During a drag all four columns show, so that a card can go to an empty one. The h and l keys also move a card to an empty column.
 - A card shows the task ID, the title, and the type. It also shows the flag and the checklist progress, for example 2/4, when the task has them.
 - The user drags a card to a different column to change its status. The column under the card becomes light blue.
 - The h and l keys move the selected card one column to the left or right.

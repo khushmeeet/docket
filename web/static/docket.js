@@ -606,13 +606,9 @@
     });
   }
 
-  // bumpCount changes the number of tasks of a column. A column with no tasks does not show.
   function bumpCount(col, n) {
     const count = $('.col-head small', col);
-    if (!count) return;
-    const now = Number(count.textContent) + n;
-    count.textContent = String(now);
-    col.classList.toggle('is-empty', now === 0);
+    if (count) count.textContent = String(Number(count.textContent) + n);
   }
 
   // h and l move the selected card one column to the left or right.
@@ -647,9 +643,6 @@
   });
 
   document.addEventListener('dragover', (e) => {
-    // The empty columns show during a drag, so that a card can go there. Not at dragstart:
-    // Chrome can stop a drag when the page changes then.
-    if (isCardDrag(e)) $('.board')?.classList.add('is-dropping');
     const col = isCardDrag(e) && e.target.closest?.('[data-col]');
     if (!col) return;
     e.preventDefault();
@@ -668,7 +661,6 @@
     if (!col) return;
     e.preventDefault();
     unmarkColumns(null);
-    $('.board')?.classList.remove('is-dropping');
     if ($('[data-edit]')) return;
     // An earlier change may have swapped the page during the drag, so find the card as it is now.
     const card = $(`.card[data-task="${CSS.escape(e.dataTransfer.getData(CARD_TYPE))}"]`);
@@ -679,7 +671,6 @@
   // does not reach here; the new page has no marks to clear then.
   document.addEventListener('dragend', () => {
     $$('.card.is-dragging').forEach((c) => c.classList.remove('is-dragging'));
-    $('.board')?.classList.remove('is-dropping');
     unmarkColumns(null);
   });
 
