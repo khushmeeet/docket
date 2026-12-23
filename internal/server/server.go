@@ -119,6 +119,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /p/{key}/board", s.boardPage)
 	mux.HandleFunc("GET /p/{key}/board/{seq}", s.boardPage)
 	mux.HandleFunc("GET /p/{key}/notes", s.notesPage)
+	mux.HandleFunc("GET /images/{id}", s.image)
 	mux.HandleFunc("GET /export.json", s.export)
 	mux.HandleFunc("GET /static/", s.serveStatic)
 	mux.HandleFunc("GET /favicon.ico", func(w http.ResponseWriter, r *http.Request) {
@@ -129,6 +130,8 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /p/{key}/{action}", s.projectAction)
 	mux.HandleFunc("POST /tasks", s.createTask)
 	mux.HandleFunc("POST /t/{ref}/{action}", s.taskAction)
+	mux.HandleFunc("POST /t/{ref}/images", s.addImages)
+	mux.HandleFunc("POST /t/{ref}/images/{id}/remove", s.removeImage)
 	s.apiRoutes(mux)
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) { s.notFound(w, r) })
 

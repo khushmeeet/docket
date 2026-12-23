@@ -58,7 +58,7 @@
 {{define "task-panel"}}{{with .Panel}}{{$t := .Task}}
 <div class="panel-resize" role="separator" aria-orientation="vertical" aria-label="Task panel width" title="Drag to change the width. Double-click for the usual width." tabindex="0" data-panel-resize></div>
 {{if .Edit}}
-<form method="post" action="/t/{{$t.Ref}}/edit" class="task-panel" aria-label="Edit task {{$t.Ref}}" data-panel data-edit data-task="{{$t.Ref}}">
+<form method="post" action="/t/{{$t.Ref}}/edit" class="task-panel" {{with imageLimits}}data-max="{{.One}}" data-max-all="{{.All}}" {{end}}aria-label="Edit task {{$t.Ref}}" data-panel data-edit data-task="{{$t.Ref}}">
 <input type="hidden" name="back" value="{{.Self}}">
 <input type="hidden" name="version" value="{{$t.EditVersion}}">
 <div class="panel-top"><span class="task-id">{{$t.Ref}} · editing</span></div>
@@ -91,6 +91,19 @@
 {{range $t.Checklist}}<label class="checkbox"><input type="checkbox" data-check="{{.ID}}"{{if .Done}} checked{{end}}>{{.Text}}</label>{{end}}
 </div>
 {{end}}
+<section class="images" aria-label="Images">
+{{if $t.Images}}<ul class="image-list">
+{{range $t.Images}}<li><a href="{{.URL}}" target="_blank" title="{{.Name}}" draggable="false"><img src="{{.URL}}" alt="{{.Name}}" loading="lazy" draggable="false"></a><form method="post" action="/t/{{$t.Ref}}/images/{{.ID}}/remove" data-confirm="Remove {{.Name}}? It cannot be put back."><input type="hidden" name="back" value="{{$.URI}}"><button type="submit" class="btn btn-icon" aria-label="Remove {{.Name}}" title="Remove">{{closeIcon}}</button></form></li>
+{{end}}</ul>{{end}}
+{{/* docket.js sends the form when the user picks files. It also takes pasted and dropped images;
+     the images above do not drag, so that they are not dropped here as new ones. */}}
+{{with imageLimits}}<form method="post" action="/t/{{$t.Ref}}/images" enctype="multipart/form-data" class="image-add" data-image-form data-max="{{.One}}" data-max-all="{{.All}}">
+<input type="hidden" name="back" value="{{$.URI}}">
+<label class="btn btn-small">{{plusIcon}}Add images<input type="file" name="image" class="visually-hidden" accept="image/png,image/jpeg,image/gif,image/webp" multiple required data-image-input></label>
+<noscript><button type="submit" class="btn btn-small">Upload</button></noscript>
+<span class="image-hint">or paste or drop them here</span>
+</form>{{end}}
+</section>
 <div class="panel-foot">
 <span><kbd class="kbd">s</kbd> status <kbd class="kbd">t</kbd> type <kbd class="kbd">p</kbd> project <kbd class="kbd">f</kbd> flag <kbd class="kbd">e</kbd> edit</span>
 <a href="{{.EditLink}}" class="btn btn-small" data-edit-link>Edit</a>

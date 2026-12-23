@@ -20,9 +20,9 @@ import (
 const maxAPIBody = 4 << 20
 
 func (s *Server) apiRoutes(mux *http.ServeMux) {
-	handle := func(pattern string, h func(r *http.Request) (any, error)) {
+	handleMax := func(pattern string, maxBody int64, h func(r *http.Request) (any, error)) {
 		mux.HandleFunc(pattern, func(w http.ResponseWriter, r *http.Request) {
-			r.Body = http.MaxBytesReader(w, r.Body, maxAPIBody)
+			r.Body = http.MaxBytesReader(w, r.Body, maxBody)
 			out, err := h(r)
 			if err != nil {
 				s.apiError(w, r, err)
@@ -31,6 +31,7 @@ func (s *Server) apiRoutes(mux *http.ServeMux) {
 			writeJSON(w, http.StatusOK, out)
 		})
 	}
+	handle := func(pattern string, h func(r *http.Request) (any, error)) { handleMax(pattern, maxAPIBody, h) }
 	handle("GET /api/now", s.apiNow)
 	handle("GET /api/inbox", s.apiInbox)
 	handle("GET /api/archive", s.apiArchive)
@@ -47,6 +48,7 @@ func (s *Server) apiRoutes(mux *http.ServeMux) {
 	handle("GET /api/tasks/{ref}", s.apiTask)
 	handle("PATCH /api/tasks/{ref}", s.apiChangeTask)
 	handle("POST /api/tasks/{ref}/move", s.apiMoveTask)
+	handleMax("POST /api/tasks/{ref}/images", store.MaxImageSize, s.apiAddImage)
 	handle("/api/", func(r *http.Request) (any, error) {
 		return nil, &apiFailure{http.StatusNotFound, "This Docket server has no " + r.Method + " " + r.URL.Path + "."}
 	})
@@ -146,7 +148,7 @@ func apiTasks(ts []store.Task) []api.Task {
 }
 
 func apiDetail(t store.Task) api.TaskDetail {
-	d := api.TaskDetail{Task: apiTask(t), Body: t.Body, Checklist: make([]api.Step, len(t.Checklist))}
+	d := api.TaskDetail{Task: apiTask(t), Body: t.Body, Checklist: make([]api.Step, len(t.Checklist)), Images: apiImages(t.Images)}
 	for i, c := range t.Checklist {
 		d.Checklist[i] = api.Step{ID: c.ID, Text: c.Text, Done: c.Done}
 	}

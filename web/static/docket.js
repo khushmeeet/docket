@@ -11,6 +11,7 @@
 //   from the line with the cursor;
 // - the command palette (⌘K, ⇧⌘P, c) runs commands, goes to tasks, projects and views, and
 //   adds a task from one line;
+// - images that the user picks, pastes or drops on the task panel go to the open task;
 // - the Search screen shows results while the user types.
 
 (() => {
@@ -572,6 +573,89 @@
       steps[i - 1].focus();
     }
   }
+
+  // ---------- Images of the open task ----------
+
+  // sendImages adds image files to the open task. In edit mode the page stays as it is,
+  // so the typed text is not lost: the images show after the user saves or cancels.
+  // Images do not count as a change to the text, so the save still works.
+  function sendImages(files) {
+    const p = panel();
+    if (!p || !files.length) return;
+    const ref = p.dataset.task;
+    const editing = p.matches('[data-edit]');
+    const limits = editing ? p.dataset : $('[data-image-form]', p).dataset;
+    const mb = (n) => `${Math.floor(n / (1 << 20))} MB`;
+    const other = files.find((f) => !/^image\/(png|jpeg|gif|webp)$/.test(f.type));
+    if (other) {
+      toast(`${other.name} is not a PNG, JPEG, GIF or WebP image.`);
+      return;
+    }
+    const large = files.find((f) => f.size > Number(limits.max));
+    if (large) {
+      toast(`${large.name} is too large. An image has ${mb(limits.max)} or less.`);
+      return;
+    }
+    if (files.reduce((sum, f) => sum + f.size, 0) > Number(limits.maxAll)) {
+      toast(`That is too much at once. Add ${mb(limits.maxAll)} or less.`);
+      return;
+    }
+    const url = `/t/${ref}/images`;
+    const body = () => {
+      const data = new FormData();
+      data.append('back', location.pathname + location.search);
+      files.forEach((f) => data.append('image', f, f.name));
+      return data;
+    };
+    toast(files.length === 1 ? 'Adding the image…' : `Adding ${files.length} images…`, 120000);
+    if (!editing) {
+      visit(url, () => ({ method: 'POST', body: body(), push: false }));
+      return;
+    }
+    // In the queue, so that a save waits for the images and then shows them.
+    queue = queue.then(async () => {
+      try {
+        const res = await fetch(url, { method: 'POST', body: body(), credentials: 'same-origin' });
+        if (res.ok) toast(files.length === 1 ? 'Added the image.' : `Added ${files.length} images.`);
+        else toast(res.status === 413 || res.status === 422 ? (await res.text()).trim() : 'Something went wrong. The images were not added.');
+      } catch {
+        toast('Docket cannot reach the server.');
+      }
+    });
+  }
+
+  document.addEventListener('paste', (e) => {
+    const files = [...(e.clipboardData?.files ?? [])].filter((f) => f.type.startsWith('image/'));
+    if (!files.length || !panel() || $('dialog[open]')) return;
+    // Some programs copy text together with a picture of it. A text box takes the text.
+    if (isTyping(e.target) && e.clipboardData.types.includes('text/plain')) return;
+    e.preventDefault();
+    sendImages(files);
+  });
+
+  // A file that is dropped on the task panel. Cards have their own drag, see Board.
+  const filePanel = (e) => (e.dataTransfer?.types.includes('Files') && e.target.closest?.('[data-panel]')) || null;
+
+  document.addEventListener('dragover', (e) => {
+    const p = filePanel(e);
+    if (!p) return;
+    e.preventDefault();
+    e.dataTransfer.dropEffect = 'copy';
+    p.classList.add('is-over');
+  });
+
+  document.addEventListener('dragleave', (e) => {
+    const p = e.target.closest?.('[data-panel]');
+    if (p && !p.contains(e.relatedTarget)) p.classList.remove('is-over');
+  });
+
+  document.addEventListener('drop', (e) => {
+    const p = filePanel(e);
+    if (!p) return;
+    e.preventDefault();
+    p.classList.remove('is-over');
+    sendImages([...e.dataTransfer.files]);
+  });
 
   // ---------- Board ----------
 
@@ -1552,6 +1636,7 @@
     const method = (submitter?.getAttribute('formmethod') || form.getAttribute('method') || 'get').toLowerCase();
     if (method !== 'post') return;
     e.preventDefault();
+    if (form.dataset.confirm && !window.confirm(form.dataset.confirm)) return;
     if (form.matches('[data-notes-edit]') && !submitter?.hasAttribute('formaction')) {
       saveNotes(form, submitter);
       return;
@@ -1567,9 +1652,14 @@
     visit(action, { method: 'POST', body: new FormData(form, submitter), push: false });
   });
 
-  // A checklist box saves at once.
+  // A checklist box saves at once, and picked images go to the task at once.
   document.addEventListener('change', (e) => {
     const box = e.target;
+    if (box.matches('[data-image-input]')) {
+      sendImages([...box.files]);
+      box.value = ''; // so that the same file can be picked again
+      return;
+    }
     if (!box.matches('[data-check]')) return;
     const p = box.closest('[data-panel]');
     post(`/t/${p.dataset.task}/check`, { item: box.dataset.check, done: String(box.checked) });

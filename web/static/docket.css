@@ -1191,6 +1191,68 @@ body.is-resizing {
   gap: 4px;
 }
 
+/* Task panel: the images. */
+.image-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  gap: 8px;
+  margin: 0 0 8px;
+  padding: 0;
+  list-style: none;
+}
+.image-list > li {
+  position: relative;
+  margin: 0;
+}
+.image-list a {
+  display: block;
+  overflow: hidden;
+  border: 1px solid var(--bv-color-border);
+  border-radius: var(--bv-radius);
+}
+.image-list a:focus-visible,
+.image-add .btn:focus-within {
+  outline: 2px solid var(--bv-color-focus);
+  outline-offset: 1px;
+}
+.image-list img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+  object-position: top;
+}
+.image-list form {
+  position: absolute;
+  inset-block-start: 5px;
+  inset-inline-end: 5px;
+  margin: 0;
+}
+.image-add {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin: 0;
+}
+.image-add .btn {
+  position: relative;
+  margin: 0;
+}
+.image-hint {
+  font-size: 0.75rem;
+  color: var(--bv-color-muted);
+}
+/* Without JavaScript, only the button works. */
+@media (scripting: none) {
+  .image-hint {
+    display: none;
+  }
+}
+.task-panel.is-over {
+  background-color: var(--bv-color-button);
+  box-shadow: inset 0 0 0 2px var(--bv-color-focus);
+}
+
 /* A short message when a change fails. */
 .toast {
   position: fixed;

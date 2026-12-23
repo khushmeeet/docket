@@ -69,6 +69,7 @@ var funcs = template.FuncMap{
 	"statuses":    func() []store.Status { return store.Statuses },
 	"types":       func() []store.Type { return store.Types },
 	"inc":         func(i int) int { return i + 1 },
+	"imageLimits": func() map[string]int { return map[string]int{"One": store.MaxImageSize, "All": maxImageForm} },
 	"shortDate":   func(t *time.Time) string { return t.Local().Format("2 Jan") },
 	"plural": func(n int, one, many string) string {
 		if n == 1 {

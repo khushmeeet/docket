@@ -54,6 +54,19 @@ func (c *client) do(ctx context.Context, method, path string, in, out any) error
 	if err != nil {
 		return err
 	}
+	return c.read(res, out)
+}
+
+// upload posts a file as it is, and reads the answer into out.
+func (c *client) upload(ctx context.Context, path string, file io.Reader, out any) error {
+	res, err := c.sendBody(ctx, http.MethodPost, path, "application/octet-stream", file, "application/json")
+	if err != nil {
+		return err
+	}
+	return c.read(res, out)
+}
+
+func (c *client) read(res *http.Response, out any) error {
 	defer res.Body.Close()
 	if err := json.NewDecoder(res.Body).Decode(out); err != nil {
 		return fmt.Errorf("cannot read the answer of %s: %w", c.base, err)
@@ -63,29 +76,34 @@ func (c *client) do(ctx context.Context, method, path string, in, out any) error
 
 // send gives the answer to a request when it is a success with JSON. The caller closes its body.
 func (c *client) send(ctx context.Context, method, path string, in any) (*http.Response, error) {
-	var body io.Reader
-	if in != nil {
-		b, err := json.Marshal(in)
-		if err != nil {
-			return nil, err
-		}
-		body = bytes.NewReader(b)
+	if in == nil {
+		return c.sendBody(ctx, method, path, "", nil, "application/json")
 	}
+	b, err := json.Marshal(in)
+	if err != nil {
+		return nil, err
+	}
+	return c.sendBody(ctx, method, path, "application/json", bytes.NewReader(b), "application/json")
+}
+
+// sendBody sends a body of the type ctype, if there is one. It gives the answer when it is
+// a success and its type starts with want. The caller closes the body of the answer.
+func (c *client) sendBody(ctx context.Context, method, path, ctype string, body io.Reader, want string) (*http.Response, error) {
 	req, err := http.NewRequestWithContext(ctx, method, c.base+path, body)
 	if err != nil {
 		return nil, err
 	}
-	if in != nil {
-		req.Header.Set("Content-Type", "application/json")
+	if ctype != "" {
+		req.Header.Set("Content-Type", ctype)
 	}
 	res, err := c.http.Do(req)
 	if err != nil {
 		return nil, fmt.Errorf("cannot reach Docket: %w\nIs the server running at %s? Set its address with \"dk config server ADDRESS\", DOCKET_URL or --server", err, c.base)
 	}
-	isJSON := strings.HasPrefix(res.Header.Get("Content-Type"), "application/json")
-	if res.StatusCode == http.StatusOK && isJSON {
+	if res.StatusCode == http.StatusOK && strings.HasPrefix(res.Header.Get("Content-Type"), want) {
 		return res, nil
 	}
+	isJSON := strings.HasPrefix(res.Header.Get("Content-Type"), "application/json")
 	defer res.Body.Close()
 	text, _ := io.ReadAll(io.LimitReader(res.Body, 64<<10))
 	var e api.Error
@@ -95,6 +113,6 @@ func (c *client) send(ctx context.Context, method, path string, in any) (*http.R
 	case strings.HasPrefix(res.Header.Get("Content-Type"), "text/plain"):
 		return nil, &apiError{res.StatusCode, strings.TrimSpace(string(text))}
 	}
-	// A page where the API should be. This is not "not found": the task may well exist.
-	return nil, fmt.Errorf("%s answered %s without JSON. It is not Docket, or a Docket from before dk; update the server", c.base, res.Status)
+	// A page where the API should be, or no image. This is not "not found": the task may well exist.
+	return nil, fmt.Errorf("%s answered %s, but not as Docket does. It is not Docket, or a Docket from before dk; update the server", c.base, res.Status)
 }
