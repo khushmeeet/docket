@@ -58,7 +58,7 @@ func TestImages(t *testing.T) {
 	}
 	first, second := d.Images[0].URL, d.Images[1].URL
 	_, body := get(t, ts, "/p/NL/1")
-	wantContains(t, body, `src="`+first+`" alt="a &lt;b&gt;.png"`, `src="`+second+`"`, `action="/t/NL-1/images/2/remove"`, `action="/tasks/1/images"`, `data-max="512000"`)
+	wantContains(t, body, `src="`+first+`" alt="a &lt;b&gt;.png"`, `src="`+second+`"`, `action="/t/NL-1/images/2/remove"`, `action="/tasks/1/images"`, `data-image-viewer`, `data-viewer-close`, `data-max="512000"`)
 
 	// The image itself.
 	res, err := client.Get(ts.URL + first)

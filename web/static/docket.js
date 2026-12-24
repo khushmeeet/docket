@@ -756,6 +756,21 @@
     }).catch(() => {});
   }
 
+  // openImage shows an image of the task over the page. Esc, Close and a click beside the
+  // image close it.
+  function openImage(link) {
+    const d = $('[data-image-viewer]');
+    const name = $('img', link).alt;
+    const img = $('[data-viewer-image]', d);
+    img.src = link.href;
+    img.alt = name;
+    $('[data-viewer-name]', d).textContent = name;
+    $('[data-viewer-link]', d).href = link.href;
+    closeMenu();
+    showDialog(d);
+    d.scrollTop = 0;
+  }
+
   document.addEventListener('paste', (e) => {
     const files = [...(e.clipboardData?.files ?? [])].filter((f) => f.type.startsWith('image/'));
     if (!files.length || !panel() || $('dialog[open]')) return;
@@ -1732,6 +1747,17 @@
     if (pal && e.target === pal.d) {
       const r = pal.d.getBoundingClientRect();
       if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) closePalette();
+      return;
+    }
+    const image = e.target.closest('.image-list a');
+    if (image) {
+      e.preventDefault();
+      openImage(image);
+      return;
+    }
+    // The viewer's own box has no empty part, so a click on the dialog itself is beside it.
+    if (e.target.matches('[data-image-viewer]') || e.target.closest('[data-viewer-close]')) {
+      $('[data-image-viewer]').close();
       return;
     }
     const paletteOpener = e.target.closest('[data-open-palette]');

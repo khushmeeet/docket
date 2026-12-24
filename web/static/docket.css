@@ -1265,6 +1265,58 @@ body.is-resizing {
   box-shadow: inset 0 0 0 2px var(--bv-color-focus);
 }
 
+/* An image over the page. It fills the width and scrolls, so that the text of a long
+   screenshot stays readable, and the head with Close stays at the top. */
+dialog.image-viewer {
+  width: fit-content;
+  min-width: min(420px, calc(100vw - 32px));
+  max-width: calc(100vw - 32px);
+  max-height: calc(100dvh - 32px);
+  padding: 0;
+  margin: auto;
+  overflow: auto;
+  overscroll-behavior: contain;
+  color: var(--bv-color-text);
+  background-color: var(--bv-color-surface);
+  border: 1px solid var(--bv-color-field-border);
+  border-radius: var(--bv-radius-lg);
+  box-shadow: 0 16px 40px rgba(var(--bv-shadow-rgb), 0.18), 0 1px 2px rgba(var(--bv-shadow-rgb), 0.08);
+}
+/* Darker than behind other dialogs, in both themes, so that the image stands out. */
+dialog.image-viewer::backdrop {
+  background-color: rgba(0, 0, 0, 0.65);
+}
+.viewer-head {
+  position: sticky;
+  inset-block-start: 0;
+  inset-inline-start: 0;
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  padding: 8px 8px 8px 14px;
+  background-color: var(--bv-color-surface);
+  border-block-end: 1px solid var(--bv-color-border);
+}
+.viewer-head .btn {
+  flex: none;
+  margin: 0;
+}
+.viewer-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.8125rem;
+  color: var(--bv-color-text-soft);
+}
+.image-viewer img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  margin: 0 auto;
+}
+
 /* A short message when a change fails. */
 .toast {
   position: fixed;

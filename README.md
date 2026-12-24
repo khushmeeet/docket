@@ -37,8 +37,8 @@ done step does not stop a save. `Esc` with nothing changed only closes the form.
 
 The task panel shows the images of a task. To add some, use the Add images button, paste
 (for example a screenshot), or drop files on the panel. This also works in edit mode: the
-images show after you save or cancel. A click opens an image in a new tab; the × removes it,
-and it cannot be put back.
+images show after you save or cancel. A click opens an image over the page, and `Esc` or Close
+closes it; ⌘-click opens it in a new tab. The × removes it, and it cannot be put back.
 
 An image is a PNG, JPEG, GIF or WebP file of 500 KB or less. The web page and `dk image add`
 shrink a larger one before they send it: it becomes a WebP or a JPEG of lower quality, with

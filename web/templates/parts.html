@@ -261,6 +261,19 @@
      commands and adds tasks. docket.js builds the list from the options in the template:
      the Create option for a quick-add line, the commands, and Go to for views and
      projects. The tasks for Go to come from /goto. */}}
+{{/* An image of the open task, over the page. docket.js fills it in. Without JavaScript, a click
+     on an image opens it in a new tab. */}}
+{{define "image-viewer"}}
+<dialog id="image-viewer" class="image-viewer" aria-labelledby="viewer-name" data-image-viewer>
+<div class="viewer-head">
+<span id="viewer-name" class="viewer-name" data-viewer-name></span>
+<a class="btn btn-small" target="_blank" data-viewer-link>Open in new tab</a>
+<button type="button" class="btn btn-small" data-viewer-close data-autofocus>{{closeIcon}}Close</button>
+</div>
+<img alt="" data-viewer-image>
+</dialog>
+{{end}}
+
 {{define "palette"}}
 <dialog id="palette" class="palette" aria-label="Commands and new task" data-palette data-default-key="{{.NewTaskKey}}" data-keys="{{range $i, $p := .Projects}}{{if $i}} {{end}}{{$p.Key}}{{end}}">
 <div class="palette-input">

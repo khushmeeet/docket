@@ -19,6 +19,7 @@
 {{if .EditProject}}{{template "edit-project-dialog" .}}{{end}}
 {{template "palette" .}}
 {{template "menus" .}}
+{{template "image-viewer"}}
 <div class="toast" role="status" aria-live="polite"{{if not (or .Made .Moved)}} hidden{{end}}{{with .Moved}} data-moved="{{.}}"{{end}} data-toast>{{with .Made}}Made <a href="{{$.TaskLink .}}">{{.}}</a>. It is in Inbox.{{end}}{{with .Moved}}Moved. The task is now <a href="{{$.TaskLink .}}">{{.}}</a>.{{end}}</div>
 </body>
 </html>{{end}}
