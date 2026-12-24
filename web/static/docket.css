@@ -589,6 +589,18 @@ dialog::backdrop {
 .panel-top .task-id {
   flex: 1;
 }
+/* Buttons in the panel are 24px high and lighter than elsewhere, so the task's text stands out.
+   On a touch screen bevel still makes them 40px. */
+.task-panel .btn:not(.btn-icon) {
+  --bv-btn-padding: 0.125rem 0.5rem;
+  --bv-btn-font-size: 0.75rem;
+  gap: 0.3125rem;
+  font-weight: 500;
+}
+/* Close has only an icon, so it is a square. */
+.task-panel .panel-top .btn:not(.btn-icon) {
+  --bv-btn-padding: 0.3125rem;
+}
 .panel-title {
   margin: 0;
   font-size: 1.125rem;
