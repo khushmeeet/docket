@@ -11,6 +11,7 @@
 //   from the line with the cursor;
 // - the command palette (⌘K, ⇧⌘P, c) runs commands, goes to tasks, projects and views, and
 //   adds a task from one line;
+// - images that the user picks, pastes or drops on the task panel go to the open task;
 // - the Search screen shows results while the user types.
 
 (() => {
@@ -155,11 +156,16 @@
   // type and flag, or null if the page no longer shows it.
   const liveTask = (ref) => $(`[data-task="${CSS.escape(ref)}"][data-status]`);
 
+  // Messages of failed uploads that must stay in view, see uploadFailed.
+  const FAILED_MS = 12000;
+  let failed = [];
+
   // toast shows a short message at the foot of the window, and gives the message.
   function toast(text, ms = 5000) {
     const el = $('[data-toast]');
     if (!el) return text;
-    el.textContent = text;
+    el.textContent = [...failed, text].filter(Boolean).join(' ');
+    if (failed.length) ms = Math.max(ms, FAILED_MS);
     el.hidden = false;
     clearTimeout(toast.timer);
     toast.timer = setTimeout(() => { el.hidden = true; }, ms);
@@ -170,6 +176,10 @@
   // with the page, so it is put in again for screen readers to read, and then it goes.
   function serverToast() {
     const el = $('[data-toast]');
+    if (el && failed.length) {
+      toast(el.hidden ? '' : el.textContent.trim());
+      return;
+    }
     if (!el || el.hidden) return;
     const nodes = [...el.childNodes];
     el.replaceChildren();
@@ -572,6 +582,230 @@
       steps[i - 1].focus();
     }
   }
+
+  // ---------- Images of the open task ----------
+
+  // Uploads run one after the other, beside the page visits and not in their queue: one can
+  // take minutes on a slow connection, and the user goes on with other work.
+  let uploads = Promise.resolve();
+
+  // sendImages adds image files to the open task. The page stays as it is, so typed text
+  // and open dialogs are not lost. In edit mode the images show after the user saves or
+  // cancels. Images do not count as a change to the text, so the save still works.
+  function sendImages(files) {
+    const p = panel();
+    if (!p || !files.length) return;
+    const { id } = p.dataset;
+    const max = Number(p.dataset.max);
+    const other = files.find((f) => !/^image\/(png|jpeg|gif|webp)$/.test(f.type));
+    if (other) {
+      toast(`${other.name} is not a PNG, JPEG, GIF or WebP image.`);
+      return;
+    }
+    uploads = uploads.then(() => uploadImages(id, files, max)).catch(() => {});
+  }
+
+  // uploadFailed shows that an upload failed. For FAILED_MS, a next toast comes after this
+  // message and not in its place, and a new page shows it again, see toast and serverToast.
+  function uploadFailed(text) {
+    failed.push(text);
+    clearTimeout(uploadFailed.timer);
+    uploadFailed.timer = setTimeout(() => { failed = []; }, FAILED_MS);
+    toast('');
+  }
+
+  // uploadImages sends each image in its own request, so that each has the server's full
+  // time limit. It stops at the first one that fails. id is the task's lasting ID, and not
+  // the one on the page, such as NL-14, which changes when the task moves.
+  async function uploadImages(id, files, max) {
+    const many = files.length > 1;
+    toast(many ? `Adding ${files.length} images…` : 'Adding the image…', 120000);
+    let added = 0;
+    let shrunk = 0;
+    let problem = '';
+    for (const file of files) {
+      const f = file.size > max ? await shrinkImage(file, max) : file;
+      if (!f) {
+        problem = `${file.name} is too large, and Docket cannot shrink it. An image has ${Math.floor(max / 1024)} KB or less.`;
+        break;
+      }
+      problem = await uploadImage(id, f);
+      if (problem) break;
+      added++;
+      if (f !== file) shrunk++;
+      refreshImages(id);
+    }
+    if (!problem && many) toast(`Added ${added} images.${shrunk ? ` Docket shrank ${shrunk} of them.` : ''}`);
+    else if (!problem) toast(shrunk ? 'Added the image. It was large, so Docket shrank it.' : 'Added the image.');
+    else uploadFailed(many ? `Added ${added} of ${files.length} images. ${problem}` : problem);
+  }
+
+  // The largest image, in pixels, that Docket makes. dk has the same: WebP has no longer
+  // side, and some browsers no larger canvas.
+  const MAX_IMAGE_SIDE = 16383;
+  const MAX_IMAGE_AREA = 1 << 24;
+
+  // isMoving tells if an image file has more than one frame, from its data and not its
+  // name. Each GIF counts as moving.
+  function isMoving(buffer) {
+    const data = new DataView(buffer);
+    const text = (at, n) => (at + n <= data.byteLength ? String.fromCharCode(...new Uint8Array(buffer, at, n)) : '');
+    if (text(0, 4) === 'GIF8') return true;
+    if (text(0, 8) === '\x89PNG\r\n\x1a\n') {
+      // An animated PNG has an acTL chunk before its first image data.
+      for (let i = 8; text(i + 4, 4) && text(i + 4, 4) !== 'IDAT'; i += 12 + data.getUint32(i)) {
+        if (text(i + 4, 4) === 'acTL') return true;
+      }
+    }
+    return text(0, 4) === 'RIFF' && text(8, 8) === 'WEBPVP8X' && (data.getUint8(20) & 2) !== 0;
+  }
+
+  // shrinkImage makes a file of at most max bytes from an image: a WebP, or a JPEG if the
+  // browser cannot make WebP. It lowers the quality before the size, and the size only as far
+  // as max needs, so that the text of a screenshot stays readable, also of a long one. It gives null if it cannot, and for a moving image, which
+  // would lose all but its first frame.
+  async function shrinkImage(file, max) {
+    let bitmap;
+    try {
+      if (isMoving(await file.arrayBuffer())) return null;
+      bitmap = await createImageBitmap(file);
+      const side = Math.max(bitmap.width, bitmap.height);
+      const canvas = document.createElement('canvas');
+      const ctx = canvas.getContext('2d');
+      let type = 'image/webp';
+      const encode = (quality) => {
+        if (type === 'image/jpeg') {
+          // A JPEG has no transparent parts, so they become white.
+          ctx.globalCompositeOperation = 'destination-over';
+          ctx.fillStyle = '#fff';
+          ctx.fillRect(0, 0, canvas.width, canvas.height);
+        }
+        return new Promise((done) => { canvas.toBlob(done, type, quality); });
+      };
+      let scale = Math.min(1, MAX_IMAGE_SIDE / side, Math.sqrt(MAX_IMAGE_AREA / (bitmap.width * bitmap.height)));
+      while (side * scale >= 100) {
+        let size = Infinity;
+        canvas.width = Math.max(1, Math.round(bitmap.width * scale)); // this also clears it
+        canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+        ctx.imageSmoothingQuality = 'high';
+        ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+        for (const quality of [0.9, 0.75, 0.6, 0.45, 0.3]) {
+          // Safari makes only JPEG, and large ones: its 0.3 is about as good as 0.6 elsewhere,
+          // and small text needs the pixels more.
+          if (type === 'image/webp' && quality < 0.6) break;
+          let blob = await encode(quality);
+          if (blob?.type !== type) {
+            type = 'image/jpeg';
+            blob = await encode(quality);
+          }
+          // The server gives the name the ending of the new type.
+          if (blob && blob.size <= max) return new File([blob], file.name, { type: blob.type });
+          size = blob?.size ?? size;
+        }
+        scale *= Math.min(0.9, Math.max(0.3, Math.sqrt(max / size)));
+      }
+    } catch {
+      // Not an image that the browser can read.
+    } finally {
+      bitmap?.close();
+    }
+    return null;
+  }
+
+  // uploadImage sends one image. It gives what went wrong, or '' when the image is added.
+  async function uploadImage(id, file) {
+    const body = new FormData();
+    body.append('image', file, file.name);
+    try {
+      // The answer to an added image is a redirect to a page that is not needed here.
+      const res = await fetch(`/tasks/${id}/images`, { method: 'POST', body, credentials: 'same-origin', redirect: 'manual' });
+      if (res.type === 'opaqueredirect') return '';
+      if (res.status === 404) return `The task is gone, so ${file.name} was not added.`;
+      const text = res.status < 500 ? (await res.text()).trim() : '';
+      return text || `Something went wrong. ${file.name} was not added.`;
+    } catch {
+      return `Docket cannot reach the server, or the connection is too slow to send ${file.name}.`;
+    }
+  }
+
+  // refreshImages brings the images in the panel up to date, if the panel still shows the
+  // task and is not in edit mode. The rest of the page stays, also the Add images button:
+  // its file dialog can be open. It runs in the queue, so that it does not put back an image
+  // that the user removes at the same time.
+  function refreshImages(id) {
+    const section = (doc) => $(`[data-panel][data-id="${id}"] [data-images]`, doc);
+    const src = (li) => $('img', li).getAttribute('src');
+    queue = queue.then(async () => {
+      if (!section(document)) return;
+      const res = await fetch(location.href, { credentials: 'same-origin', headers: { Accept: 'text/html' } });
+      if (!res.ok) return;
+      const fresh = section(new DOMParser().parseFromString(await res.text(), 'text/html'));
+      const now = section(document);
+      if (!fresh || !now) return;
+      const list = $('.image-list', now);
+      const freshList = $('.image-list', fresh);
+      if (!list || !freshList) {
+        list?.remove();
+        if (freshList) now.prepend(freshList);
+        return;
+      }
+      const items = [...freshList.children];
+      const old = [...list.children];
+      old.filter((o) => !items.some((n) => src(n) === src(o))).forEach((o) => o.remove());
+      list.append(...items.filter((n) => !old.some((o) => src(n) === src(o)))); // new images are last
+    }).catch(() => {});
+  }
+
+  // openImage shows an image of the task over the page. Esc, Close and a click beside the
+  // image close it.
+  function openImage(link) {
+    const d = $('[data-image-viewer]');
+    const name = $('img', link).alt;
+    const img = $('[data-viewer-image]', d);
+    img.src = link.href;
+    img.alt = name;
+    $('[data-viewer-name]', d).textContent = name;
+    $('[data-viewer-link]', d).href = link.href;
+    closeMenu();
+    showDialog(d);
+    d.scrollTop = 0;
+  }
+
+  document.addEventListener('paste', (e) => {
+    const files = [...(e.clipboardData?.files ?? [])].filter((f) => f.type.startsWith('image/'));
+    if (!files.length || !panel() || $('dialog[open]')) return;
+    // Some programs copy text together with a picture of it. A text box takes the text.
+    if (isTyping(e.target) && e.clipboardData.types.includes('text/plain')) return;
+    e.preventDefault();
+    sendImages(files);
+  });
+
+  // Files that are dropped on the task panel. A drop beside it does nothing: the browser
+  // would leave Docket to open the file, and typed text would be lost. Cards have their own
+  // drag, see Board.
+  const isFileDrag = (e) => e.dataTransfer?.types.includes('Files');
+
+  document.addEventListener('dragover', (e) => {
+    if (!isFileDrag(e)) return;
+    e.preventDefault();
+    const p = e.target.closest?.('[data-panel]');
+    e.dataTransfer.dropEffect = p ? 'copy' : 'none';
+    p?.classList.add('is-over');
+  });
+
+  document.addEventListener('dragleave', (e) => {
+    const p = e.target.closest?.('[data-panel]');
+    if (p && !p.contains(e.relatedTarget)) p.classList.remove('is-over');
+  });
+
+  document.addEventListener('drop', (e) => {
+    if (!isFileDrag(e)) return;
+    e.preventDefault();
+    const p = e.target.closest?.('[data-panel]');
+    if (!p) return;
+    p.classList.remove('is-over');
+    sendImages([...e.dataTransfer.files]);
+  });
 
   // ---------- Board ----------
 
@@ -1331,7 +1565,7 @@
 
   // ---------- Keyboard ----------
 
-  const isTyping = (el) => el.matches?.('input, textarea, select, [contenteditable]') ?? false;
+  const isTyping = (el) => el.matches?.('input:not([type="file"]), textarea, select, [contenteditable]') ?? false;
 
   document.addEventListener('keydown', (e) => {
     if (e.defaultPrevented || e.isComposing) return;
@@ -1515,6 +1749,17 @@
       if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) closePalette();
       return;
     }
+    const image = e.target.closest('.image-list a');
+    if (image) {
+      e.preventDefault();
+      openImage(image);
+      return;
+    }
+    // The viewer's own box has no empty part, so a click on the dialog itself is beside it.
+    if (e.target.matches('[data-image-viewer]') || e.target.closest('[data-viewer-close]')) {
+      $('[data-image-viewer]').close();
+      return;
+    }
     const paletteOpener = e.target.closest('[data-open-palette]');
     if (paletteOpener) {
       e.preventDefault();
@@ -1552,6 +1797,7 @@
     const method = (submitter?.getAttribute('formmethod') || form.getAttribute('method') || 'get').toLowerCase();
     if (method !== 'post') return;
     e.preventDefault();
+    if (form.dataset.confirm && !window.confirm(form.dataset.confirm)) return;
     if (form.matches('[data-notes-edit]') && !submitter?.hasAttribute('formaction')) {
       saveNotes(form, submitter);
       return;
@@ -1567,9 +1813,14 @@
     visit(action, { method: 'POST', body: new FormData(form, submitter), push: false });
   });
 
-  // A checklist box saves at once.
+  // A checklist box saves at once, and picked images go to the task at once.
   document.addEventListener('change', (e) => {
     const box = e.target;
+    if (box.matches('[data-image-input]')) {
+      sendImages([...box.files]);
+      box.value = ''; // so that the same file can be picked again
+      return;
+    }
     if (!box.matches('[data-check]')) return;
     const p = box.closest('[data-panel]');
     post(`/t/${p.dataset.task}/check`, { item: box.dataset.check, done: String(box.checked) });

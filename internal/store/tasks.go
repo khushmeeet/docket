@@ -110,13 +110,22 @@ func (s *Store) ArchivedTasks(ctx context.Context) ([]Task, error) {
 
 const checklistSelect = `SELECT id, text, done FROM checklist_items WHERE task_id = $1 ORDER BY position, id`
 
-// GetTask finds a task by its ID, for example NL-14, with its body and checklist.
+// GetTask finds a task by its ID, for example NL-14, with its body, checklist and images.
 func (s *Store) GetTask(ctx context.Context, ref string) (Task, error) {
 	key, seq, ok := ParseRef(ref)
 	if !ok {
 		return Task{}, ErrNotFound
 	}
-	rows, _ := s.pool.Query(ctx, taskSelect+` WHERE p.key = $1 AND t.seq = $2`, key, seq)
+	return s.getTask(ctx, `p.key = $1 AND t.seq = $2`, key, seq)
+}
+
+// GetTaskByID gives a task by its lasting ID, which stays when the task moves.
+func (s *Store) GetTaskByID(ctx context.Context, id int64) (Task, error) {
+	return s.getTask(ctx, `t.id = $1`, id)
+}
+
+func (s *Store) getTask(ctx context.Context, where string, args ...any) (Task, error) {
+	rows, _ := s.pool.Query(ctx, taskSelect+` WHERE `+where, args...)
 	t, err := pgx.CollectExactlyOneRow(rows, scanTask)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return t, ErrNotFound
@@ -128,7 +137,11 @@ func (s *Store) GetTask(ctx context.Context, ref string) (Task, error) {
 		return t, err
 	}
 	rows, _ = s.pool.Query(ctx, checklistSelect, t.ID)
-	t.Checklist, err = pgx.CollectRows(rows, pgx.RowToStructByPos[ChecklistItem])
+	if t.Checklist, err = pgx.CollectRows(rows, pgx.RowToStructByPos[ChecklistItem]); err != nil {
+		return t, err
+	}
+	rows, _ = s.pool.Query(ctx, imageSelect, t.ID)
+	t.Images, err = pgx.CollectRows(rows, pgx.RowToStructByPos[Image])
 	return t, err
 }
 
@@ -272,8 +285,8 @@ var ErrTaskChanged = errors.New("This task changed after you opened it to edit, 
 
 // EditVersion names the parts of a task that the edit form holds: the title, the
 // description, and the steps. The form sends it back, so that it does not overwrite a
-// newer change, for example one by a coding agent. The status, the type, the flag and
-// the done steps are not in it, because saving the form keeps them. The task must come
+// newer change, for example one by a coding agent. The status, the type, the flag, the
+// done steps and the images are not in it, because saving the form keeps them. The task must come
 // from GetTask, which reads all of these parts.
 func (t Task) EditVersion() string {
 	h := sha256.New()

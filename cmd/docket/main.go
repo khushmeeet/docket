@@ -77,9 +77,11 @@ func run(addr, dbURL string, hosts []string, log *slog.Logger) error {
 		Addr:              addr,
 		Handler:           srv.Handler(),
 		ReadHeaderTimeout: 5 * time.Second,
-		ReadTimeout:       30 * time.Second,
-		WriteTimeout:      30 * time.Second,
-		IdleTimeout:       2 * time.Minute,
+		// Long enough to send images over a slow connection. The write time counts from
+		// the start of the request, so it has the time to read the request in it.
+		ReadTimeout:  2 * time.Minute,
+		WriteTimeout: 2*time.Minute + 30*time.Second,
+		IdleTimeout:  2 * time.Minute,
 	}
 	errc := make(chan error, 1)
 	go func() {

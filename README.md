@@ -33,6 +33,22 @@ showed. If one of them changed since, for example through `dk`, Docket refuses t
 and the typed text stays on the page. A change of the status, the type, the flag or a
 done step does not stop a save. `Esc` with nothing changed only closes the form.
 
+## Images of a task
+
+The task panel shows the images of a task. To add some, use the Add images button, paste
+(for example a screenshot), or drop files on the panel. This also works in edit mode: the
+images show after you save or cancel. A click opens an image over the page, and `Esc` or Close
+closes it; ⌘-click opens it in a new tab. The × removes it, and it cannot be put back.
+
+An image is a PNG, JPEG, GIF or WebP file of 500 KB or less. The web page and `dk image add`
+shrink a larger one before they send it: it becomes a WebP or a JPEG of lower quality, with
+fewer pixels if it needs that to fit. They refuse a large GIF or other moving image, which would lose its
+motion. The server itself does not shrink, so it refuses a larger image from the API, or from a
+browser without JavaScript. Docket looks at the data and not at the file name to find the type. The images are in PostgreSQL, so a `pg_dump` backup has
+them. They stay with a task that moves to a different project.
+
+Coding agents get them with `dk image get`, see below.
+
 ## Move a task to a different project
 
 `p`, or the Project button in the task panel, moves a task. It gets the next number of
@@ -133,6 +149,8 @@ dk add "Fix log tailing" -p HR --type bug --step "Write a test"
 dk status NL-14 doing
 dk step check NL-14 1
 dk edit NL-14 --append "The watcher drops events."
+dk image get NL-14                             # save its images as files, and print their paths
+dk image add NL-14 after.png                   # add an image
 dk notes -n -p NL                              # the notes, with line numbers and the version
 dk notes task 3 4 --version N -p NL            # make tasks from lines 3 and 4
 ```
@@ -140,6 +158,9 @@ dk notes task 3 4 --version N -p NL            # make tasks from lines 3 and 4
 - Output is one short line for each task. `--json` gives JSON, also after a change.
 - `dk edit` changes only the parts that it names, so it keeps what someone else changed
   in the other parts.
+- `dk show` lists the images of a task. `dk image get NL-14` saves all of them, and
+  `dk image get NL-14 2` only the second one, in a new temporary directory or in `--dir`. It
+  does not write over a file. `dk` cannot remove an image; the web pages can.
 - A title is used as typed: `#bug` in it stays text. Use `--type bug`.
 - `dk notes task` needs the version from `dk notes`. If the notes changed since, Docket
   refuses the change (exit code 5).
@@ -153,7 +174,8 @@ To tell an agent about it, put this in the `CLAUDE.md` of a project, with the co
 
 ```md
 Tasks for this project are in Docket, project NL. Use the `dk` command (`dk help`).
-Before you work on a task, run `dk show ID` and `dk status ID doing`. Check off its steps as
+Before you work on a task, run `dk show ID` and `dk status ID doing`. If it has images, run
+`dk image get ID` and read the files. Check off its steps as
 you finish them. Record findings with `dk edit ID --append`. When it is complete, run
 `dk status ID done`. Add bugs that you find on the way with `dk add`.
 ```
@@ -173,7 +195,8 @@ The templates, CSS, JavaScript and icon are embedded, so the binary is the only 
 ## Data
 
 - Export: `GET /export.json` (the Export all data link is at the bottom of the sidebar) gives all
-  projects, tasks, checklists and notes as one JSON file.
+  projects, tasks, checklists and notes as one JSON file. It names the images and gives their
+  addresses, but does not have the image files: a `pg_dump` backup has them.
 - Backups: run `pg_dump` daily to a second disk or server, as the spec asks. Docket
   does not do this itself.
 

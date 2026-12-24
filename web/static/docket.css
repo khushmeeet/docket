@@ -589,6 +589,18 @@ dialog::backdrop {
 .panel-top .task-id {
   flex: 1;
 }
+/* Buttons in the panel are 24px high and lighter than elsewhere, so the task's text stands out.
+   On a touch screen bevel still makes them 40px. */
+.task-panel .btn:not(.btn-icon) {
+  --bv-btn-padding: 0.125rem 0.5rem;
+  --bv-btn-font-size: 0.75rem;
+  gap: 0.3125rem;
+  font-weight: 500;
+}
+/* Close has only an icon, so it is a square. */
+.task-panel .panel-top .btn:not(.btn-icon) {
+  --bv-btn-padding: 0.3125rem;
+}
 .panel-title {
   margin: 0;
   font-size: 1.125rem;
@@ -1189,6 +1201,120 @@ body.is-resizing {
   display: flex;
   flex-direction: column;
   gap: 4px;
+}
+
+/* Task panel: the images. */
+.image-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  gap: 8px;
+  margin: 0 0 8px;
+  padding: 0;
+  list-style: none;
+}
+.image-list > li {
+  position: relative;
+  margin: 0;
+}
+.image-list a {
+  display: block;
+  overflow: hidden;
+  border: 1px solid var(--bv-color-border);
+  border-radius: var(--bv-radius);
+}
+.image-list a:focus-visible,
+.image-add .btn:focus-within {
+  outline: 2px solid var(--bv-color-focus);
+  outline-offset: 1px;
+}
+.image-list img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+  object-position: top;
+}
+.image-list form {
+  position: absolute;
+  inset-block-start: 5px;
+  inset-inline-end: 5px;
+  margin: 0;
+}
+.image-add {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin: 0;
+}
+.image-add .btn {
+  position: relative;
+  margin: 0;
+}
+.image-hint {
+  font-size: 0.75rem;
+  color: var(--bv-color-muted);
+}
+/* Without JavaScript, only the button works. */
+@media (scripting: none) {
+  .image-hint {
+    display: none;
+  }
+}
+.task-panel.is-over {
+  background-color: var(--bv-color-button);
+  box-shadow: inset 0 0 0 2px var(--bv-color-focus);
+}
+
+/* An image over the page. It fills the width and scrolls, so that the text of a long
+   screenshot stays readable, and the head with Close stays at the top. */
+dialog.image-viewer {
+  width: fit-content;
+  min-width: min(420px, calc(100vw - 32px));
+  max-width: calc(100vw - 32px);
+  max-height: calc(100dvh - 32px);
+  padding: 0;
+  margin: auto;
+  overflow: auto;
+  overscroll-behavior: contain;
+  color: var(--bv-color-text);
+  background-color: var(--bv-color-surface);
+  border: 1px solid var(--bv-color-field-border);
+  border-radius: var(--bv-radius-lg);
+  box-shadow: 0 16px 40px rgba(var(--bv-shadow-rgb), 0.18), 0 1px 2px rgba(var(--bv-shadow-rgb), 0.08);
+}
+/* Darker than behind other dialogs, in both themes, so that the image stands out. */
+dialog.image-viewer::backdrop {
+  background-color: rgba(0, 0, 0, 0.65);
+}
+.viewer-head {
+  position: sticky;
+  inset-block-start: 0;
+  inset-inline-start: 0;
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  padding: 8px 8px 8px 14px;
+  background-color: var(--bv-color-surface);
+  border-block-end: 1px solid var(--bv-color-border);
+}
+.viewer-head .btn {
+  flex: none;
+  margin: 0;
+}
+.viewer-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.8125rem;
+  color: var(--bv-color-text-soft);
+}
+.image-viewer img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  margin: 0 auto;
 }
 
 /* A short message when a change fails. */

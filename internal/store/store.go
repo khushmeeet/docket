@@ -313,6 +313,7 @@ type Task struct {
 	ChecksTotal int
 
 	Checklist []ChecklistItem // only GetTask fills it
+	Images    []Image         // only GetTask fills it
 }
 
 // Ref is the task ID, for example NL-14.

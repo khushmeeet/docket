@@ -36,11 +36,25 @@ type Task struct {
 	ProjectArchived bool       `json:"project_archived"`
 }
 
-// TaskDetail is a task with its description and checklist.
+// MaxImageSize is the most bytes that one image can have.
+const MaxImageSize = 500 << 10
+
+// TaskDetail is a task with its description, checklist and images.
 type TaskDetail struct {
 	Task
-	Body      string `json:"body"`
-	Checklist []Step `json:"checklist"`
+	Body      string  `json:"body"`
+	Checklist []Step  `json:"checklist"`
+	Images    []Image `json:"images"`
+}
+
+// Image is an image of a task, without its data.
+type Image struct {
+	ID        int64     `json:"id"`
+	Name      string    `json:"name"`
+	Type      string    `json:"type"` // for example image/png
+	Size      int       `json:"size"` // in bytes
+	URL       string    `json:"url"`  // the path on the server that gives the data
+	CreatedAt time.Time `json:"created_at"`
 }
 
 // Step is a checklist step.

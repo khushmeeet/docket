@@ -119,6 +119,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /p/{key}/board", s.boardPage)
 	mux.HandleFunc("GET /p/{key}/board/{seq}", s.boardPage)
 	mux.HandleFunc("GET /p/{key}/notes", s.notesPage)
+	mux.HandleFunc("GET /images/{id}", s.image)
 	mux.HandleFunc("GET /export.json", s.export)
 	mux.HandleFunc("GET /static/", s.serveStatic)
 	mux.HandleFunc("GET /favicon.ico", func(w http.ResponseWriter, r *http.Request) {
@@ -129,6 +130,8 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /p/{key}/{action}", s.projectAction)
 	mux.HandleFunc("POST /tasks", s.createTask)
 	mux.HandleFunc("POST /t/{ref}/{action}", s.taskAction)
+	mux.HandleFunc("POST /tasks/{id}/images", s.addImages)
+	mux.HandleFunc("POST /t/{ref}/images/{id}/remove", s.removeImage)
 	s.apiRoutes(mux)
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) { s.notFound(w, r) })
 
@@ -155,6 +158,8 @@ func securityHeaders(next http.Handler) http.Handler {
 		h.Set("Content-Security-Policy", "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; frame-ancestors 'none'; form-action 'self'; base-uri 'none'")
 		h.Set("X-Content-Type-Options", "nosniff")
 		h.Set("Referrer-Policy", "same-origin")
+		// A different site cannot show the images, or learn from them which ones exist.
+		h.Set("Cross-Origin-Resource-Policy", "same-origin")
 		next.ServeHTTP(w, r)
 	})
 }

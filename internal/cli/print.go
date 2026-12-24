@@ -67,6 +67,25 @@ func (a *app) printTask(t api.TaskDetail) {
 		fmt.Fprintln(a.Stdout)
 		a.printSteps(t)
 	}
+	if len(t.Images) > 0 {
+		fmt.Fprintln(a.Stdout)
+		a.printImages(t)
+		fmt.Fprintf(a.Stdout, "To look at them: dk image get %s\n", t.ID)
+	}
+}
+
+func (a *app) printImages(t api.TaskDetail) {
+	fmt.Fprintf(a.Stdout, "Images (%d)\n", len(t.Images))
+	for n, i := range t.Images {
+		fmt.Fprintf(a.Stdout, "%d. %s  %s  %s\n", n+1, i.Name, i.Type, fileSize(i.Size))
+	}
+}
+
+func fileSize(n int) string {
+	if n < 1<<20 {
+		return fmt.Sprintf("%d KB", (n+1023)>>10)
+	}
+	return fmt.Sprintf("%.1f MB", float64(n)/(1<<20))
 }
 
 func (a *app) printSteps(t api.TaskDetail) {
@@ -116,6 +135,7 @@ Environment:
 Usual work on a task:
   dk list -p NL                    find work
   dk show NL-14                    read the task
+  dk image get NL-14               save its images as files, to look at them
   dk status NL-14 doing            start it
   dk step check NL-14 1            mark a step as done
   dk edit NL-14 --append "..."     record what you found
