@@ -42,8 +42,10 @@ type Image struct {
 	CreatedAt time.Time
 }
 
-// URL is the address of the image on this server. It stays when the task moves.
-func (i Image) URL() string { return fmt.Sprintf("/images/%d", i.ID) }
+// URL is the address of the image on this server. It stays when the task moves. The time
+// makes it differ from that of an earlier image with the same ID, see Server.image. Export
+// makes the same address.
+func (i Image) URL() string { return fmt.Sprintf("/images/%d?v=%d", i.ID, i.CreatedAt.UnixMicro()) }
 
 // NewImage is an image file to add to a task.
 type NewImage struct {
@@ -71,7 +73,7 @@ func checkImage(n NewImage) (name, typ string, err error) {
 		return "", "", invalid("image", "%s is empty.", name)
 	}
 	if len(n.Data) > MaxImageSize {
-		return "", "", invalid("image", "%s is too large. An image has %d MB or less.", name, MaxImageSize>>20)
+		return "", "", invalid("image", "%s is too large. An image has %d KB or less.", name, MaxImageSize>>10)
 	}
 	typ = http.DetectContentType(n.Data)
 	exts, ok := imageExts[typ]

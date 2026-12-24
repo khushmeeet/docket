@@ -5,6 +5,7 @@ go 1.25.0
 require (
 	github.com/jackc/pgx/v5 v5.13.0
 	github.com/yuin/goldmark/v2 v2.2.0
+	golang.org/x/image v0.44.0
 )
 
 require (

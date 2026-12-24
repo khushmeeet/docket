@@ -81,7 +81,7 @@ func imageGet(fs *flag.FlagSet) func(*app, []string) error {
 
 // saveImage writes the data of an image to a new file. It does not write over a file.
 func (a *app) saveImage(i api.Image, file string) error {
-	res, err := a.api.sendBody(a.ctx, http.MethodGet, i.URL, "", nil, "image/")
+	res, err := a.api.forImages().sendBody(a.ctx, http.MethodGet, i.URL, "", nil, "image/")
 	if err != nil {
 		return err
 	}
@@ -100,6 +100,9 @@ func (a *app) saveImage(i api.Image, file string) error {
 	return err
 }
 
+// maxImageSource is the most bytes of a file that dk reads to shrink it.
+const maxImageSource = 100 << 20
+
 func imageAdd(a *app, args []string) error {
 	if err := needs(args, 2, 0); err != nil {
 		return err
@@ -111,23 +114,32 @@ func imageAdd(a *app, args []string) error {
 		if err != nil {
 			return err
 		}
-		if info.Size() > api.MaxImageSize {
-			return &apiError{http.StatusRequestEntityTooLarge,
-				fmt.Sprintf("%s is too large. An image has %d MB or less. Nothing is added.", name, api.MaxImageSize>>20)}
+		tooLarge := &apiError{http.StatusRequestEntityTooLarge,
+			fmt.Sprintf("%s is too large, and dk cannot shrink it. An image has %d KB or less. Nothing is added.", name, api.MaxImageSize>>10)}
+		if info.Size() > maxImageSource {
+			return tooLarge
 		}
 		if files[n], err = os.ReadFile(name); err != nil {
 			return err
+		}
+		if was := len(files[n]); was > api.MaxImageSize {
+			if files[n], err = shrinkImage(files[n], api.MaxImageSize); err != nil {
+				return tooLarge
+			}
+			fmt.Fprintf(a.Stderr, "dk: %s has %s, so dk shrinks it to %s.\n", name, fileSize(was), fileSize(len(files[n])))
 		}
 	}
 	var t api.TaskDetail
 	var failed error
 	added := 0
+	ref := args[0]
 	for n, data := range files {
 		q := url.Values{"name": {filepath.Base(args[n+1])}}
-		if failed = a.api.upload(a.ctx, path("tasks", args[0], "images")+"?"+q.Encode(), bytes.NewReader(data), &t); failed != nil {
+		if failed = a.api.upload(a.ctx, path("tasks", ref, "images")+"?"+q.Encode(), bytes.NewReader(data), &t); failed != nil {
 			break
 		}
 		added++
+		ref = t.ID // a new one if the task moved
 	}
 	// Docket refused one: the ones before it are on the task, so show them.
 	if added > 0 {

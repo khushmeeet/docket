@@ -40,8 +40,11 @@ The task panel shows the images of a task. To add some, use the Add images butto
 images show after you save or cancel. A click opens an image in a new tab; the × removes it,
 and it cannot be put back.
 
-An image is a PNG, JPEG, GIF or WebP file of 10 MB or less. Docket looks at the data and not
-at the file name to find the type. The images are in PostgreSQL, so a `pg_dump` backup has
+An image is a PNG, JPEG, GIF or WebP file of 500 KB or less. The web page and `dk image add`
+shrink a larger one before they send it: it becomes a WebP or a JPEG of lower quality, with
+fewer pixels if it needs that to fit. They refuse a large GIF or other moving image, which would lose its
+motion. The server itself does not shrink, so it refuses a larger image from the API, or from a
+browser without JavaScript. Docket looks at the data and not at the file name to find the type. The images are in PostgreSQL, so a `pg_dump` backup has
 them. They stay with a task that moves to a different project.
 
 Coding agents get them with `dk image get`, see below.

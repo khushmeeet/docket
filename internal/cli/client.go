@@ -4,10 +4,13 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
 	"net/url"
+	"os"
 	"strings"
 	"time"
 
@@ -30,6 +33,15 @@ func newClient(server string) (*client, error) {
 	}
 	// The time covers a server that must first start, as on Fly.io.
 	return &client{base: strings.TrimRight(u.String(), "/"), http: &http.Client{Timeout: time.Minute}}, nil
+}
+
+// imageTimeout covers a server that must first start, and then all the time that it gives
+// to one request: 2.5 minutes, see cmd/docket.
+const imageTimeout = 4 * time.Minute
+
+// forImages gives a client with the time to send or read an image over a slow connection.
+func (c *client) forImages() *client {
+	return &client{base: c.base, http: &http.Client{Timeout: imageTimeout}}
 }
 
 // apiError is an answer that is not a success.
@@ -57,9 +69,9 @@ func (c *client) do(ctx context.Context, method, path string, in, out any) error
 	return c.read(res, out)
 }
 
-// upload posts a file as it is, and reads the answer into out.
+// upload posts an image file as it is, and reads the answer into out.
 func (c *client) upload(ctx context.Context, path string, file io.Reader, out any) error {
-	res, err := c.sendBody(ctx, http.MethodPost, path, "application/octet-stream", file, "application/json")
+	res, err := c.forImages().sendBody(ctx, http.MethodPost, path, "application/octet-stream", file, "application/json")
 	if err != nil {
 		return err
 	}
@@ -97,6 +109,11 @@ func (c *client) sendBody(ctx context.Context, method, path, ctype string, body 
 		req.Header.Set("Content-Type", ctype)
 	}
 	res, err := c.http.Do(req)
+	// A connection that is not made in time is a server that dk cannot reach.
+	var op *net.OpError
+	if os.IsTimeout(err) && !(errors.As(err, &op) && op.Op == "dial") {
+		return nil, fmt.Errorf("the request to Docket at %s took too long: %w", c.base, err)
+	}
 	if err != nil {
 		return nil, fmt.Errorf("cannot reach Docket: %w\nIs the server running at %s? Set its address with \"dk config server ADDRESS\", DOCKET_URL or --server", err, c.base)
 	}

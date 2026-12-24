@@ -37,7 +37,7 @@ type Task struct {
 }
 
 // MaxImageSize is the most bytes that one image can have.
-const MaxImageSize = 10 << 20
+const MaxImageSize = 500 << 10
 
 // TaskDetail is a task with its description, checklist and images.
 type TaskDetail struct {

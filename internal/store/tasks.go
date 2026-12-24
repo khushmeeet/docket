@@ -116,7 +116,16 @@ func (s *Store) GetTask(ctx context.Context, ref string) (Task, error) {
 	if !ok {
 		return Task{}, ErrNotFound
 	}
-	rows, _ := s.pool.Query(ctx, taskSelect+` WHERE p.key = $1 AND t.seq = $2`, key, seq)
+	return s.getTask(ctx, `p.key = $1 AND t.seq = $2`, key, seq)
+}
+
+// GetTaskByID gives a task by its lasting ID, which stays when the task moves.
+func (s *Store) GetTaskByID(ctx context.Context, id int64) (Task, error) {
+	return s.getTask(ctx, `t.id = $1`, id)
+}
+
+func (s *Store) getTask(ctx context.Context, where string, args ...any) (Task, error) {
+	rows, _ := s.pool.Query(ctx, taskSelect+` WHERE `+where, args...)
 	t, err := pgx.CollectExactlyOneRow(rows, scanTask)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return t, ErrNotFound

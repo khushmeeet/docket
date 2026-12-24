@@ -1,7 +1,9 @@
 package cli
 
 import (
+	"bytes"
 	"encoding/json"
+	imagepng "image/png"
 	"os"
 	"path/filepath"
 	"strings"
@@ -33,7 +35,7 @@ func TestImages(tt *testing.T) {
 
 	// A file that is missing or too large stops the command before it adds the others.
 	t.fails(1, "no such file", "image", "add", "NL-1", a, filepath.Join(src, "none.png"))
-	t.fails(4, "too large", "image", "add", "NL-1", a, big)
+	t.fails(4, "An image has 500 KB or less", "image", "add", "NL-1", a, big)
 	t.fails(4, "not a PNG", "image", "add", "NL-1", text)
 	t.fails(3, "No task", "image", "add", "NL-9", a)
 	if n := len(t.task("NL-1").Images); n != 0 {
@@ -49,6 +51,21 @@ func TestImages(tt *testing.T) {
 	}
 	if data, err := os.ReadFile(files[0]); err != nil || string(data) != png+"a" {
 		t.Errorf("file %q: %v", data, err)
+	}
+
+	// A large image is shrunk to a JPEG. The output stays JSON.
+	var buf bytes.Buffer
+	if err := imagepng.Encode(&buf, noise(800, 400)); err != nil {
+		t.Fatal(err)
+	}
+	t.ok("add", "Large", "-p", "NL")
+	code, out, errs := t.run("", "image", "add", "NL-2", write("large.png", buf.String()), "--json")
+	var d api.TaskDetail
+	if err := json.Unmarshal([]byte(out), &d); code != 0 || err != nil || !strings.Contains(errs, "dk shrinks it to") {
+		t.Fatalf("large image: exit %d, %v, %q", code, err, errs)
+	}
+	if len(d.Images) != 1 || d.Images[0].Name != "large.jpg" || d.Images[0].Type != "image/jpeg" || d.Images[0].Size > api.MaxImageSize {
+		t.Errorf("large image: %+v", d.Images)
 	}
 
 	dir := filepath.Join(tt.TempDir(), "new")

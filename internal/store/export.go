@@ -76,7 +76,7 @@ func (s *Store) Export(ctx context.Context) (Export, error) {
 			       coalesce((SELECT json_agg(json_build_object('text', ci.text, 'done', ci.done) ORDER BY ci.position)
 			                 FROM checklist_items ci WHERE ci.task_id = t.id), '[]'),
 			       coalesce((SELECT json_agg(json_build_object('name', i.name, 'type', i.type, 'size', i.size,
-			                                                   'url', '/images/' || i.id, 'created_at', i.created_at) ORDER BY i.id)
+			                                                   'url', '/images/' || i.id || '?v=' || (extract(epoch FROM i.created_at) * 1000000)::bigint, 'created_at', i.created_at) ORDER BY i.id)
 			                 FROM task_images i WHERE i.task_id = t.id), '[]')
 			FROM tasks t JOIN projects p ON p.id = t.project_id ORDER BY p.id, t.seq`)
 		if out.Tasks, err = pgx.CollectRows(rows, pgx.RowToStructByPos[ExportTask]); err != nil {
